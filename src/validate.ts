@@ -1,7 +1,26 @@
-const VALID_KINDS = new Set(["chat", "moderation", "audio", "image", "router"]);
+import { isReservedId } from "./adapters/shared";
+import { assertSafeProviderName } from "./state";
+
+const VALID_KINDS = new Set([
+	"chat",
+	"moderation",
+	"audio",
+	"image",
+	"embedding",
+	"video",
+	"router",
+]);
 const VALID_PRIVACY = new Set(["standard", "router", "stealth", "logged-upstream"]);
 const VALID_FREE_SOURCES = new Set(["isFree", "pricing"]);
 const VALID_REVOKED_REASONS = new Set(["flipped_paid", "removed_from_catalog"]);
+const VALID_EVENT_KINDS = new Set([
+	"added",
+	"removed",
+	"flipped_paid",
+	"reinstated",
+	"capability_changed",
+	"privacy_changed",
+]);
 const VALID_PROFILES = ["coding-agent", "finance-json", "fast-chat"] as const;
 
 export interface ValidationResult {
@@ -25,28 +44,55 @@ function isStringArray(value: unknown): boolean {
 	return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+function isFiniteNonNeg(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 function validateProbeOutcome(value: unknown, path: string, errors: string[]): void {
 	if (!isRecord(value)) {
 		errors.push(`${path}: expected object`);
 		return;
 	}
 	if (typeof value.ok !== "boolean") errors.push(`${path}.ok: expected boolean`);
-	if (value.latencyMs !== undefined && typeof value.latencyMs !== "number") {
-		errors.push(`${path}.latencyMs: expected number`);
+	if (value.latencyMs !== undefined && !isFiniteNonNeg(value.latencyMs)) {
+		errors.push(`${path}.latencyMs: expected non-negative finite number`);
 	}
-	if (value.score !== undefined && typeof value.score !== "number") {
-		errors.push(`${path}.score: expected number`);
+	if (
+		value.score !== undefined &&
+		(typeof value.score !== "number" ||
+			!Number.isFinite(value.score) ||
+			value.score < 0 ||
+			value.score > 1)
+	) {
+		errors.push(`${path}.score: expected number in [0, 1]`);
 	}
 }
 
-function validatePublishedModel(value: unknown, path: string, errors: string[]): void {
+function validatePublishedModel(
+	value: unknown,
+	path: string,
+	errors: string[],
+	expectedProvider?: string,
+): { id?: string; hasProbes?: boolean } {
 	if (!isRecord(value)) {
 		errors.push(`${path}: expected object`);
-		return;
+		return {};
 	}
-	if (!isNonEmptyString(value.id)) errors.push(`${path}.id: expected non-empty string`);
+	if (!isNonEmptyString(value.id)) {
+		errors.push(`${path}.id: expected non-empty string`);
+	} else if (isReservedId(value.id)) {
+		errors.push(`${path}.id: reserved ID "${value.id}" is forbidden`);
+	}
 	if (!isNonEmptyString(value.qualifiedId)) {
 		errors.push(`${path}.qualifiedId: expected non-empty string`);
+	} else if (
+		expectedProvider &&
+		isNonEmptyString(value.id) &&
+		value.qualifiedId !== `${expectedProvider}/${value.id}`
+	) {
+		errors.push(
+			`${path}.qualifiedId: expected "${expectedProvider}/${value.id}", got "${value.qualifiedId}"`,
+		);
 	}
 	if (value.status !== "active") errors.push(`${path}.status: expected "active"`);
 	if (typeof value.kind !== "string" || !VALID_KINDS.has(value.kind)) {
@@ -78,7 +124,8 @@ function validatePublishedModel(value: unknown, path: string, errors: string[]):
 			errors.push(`${path}.advertised.outputModalities: expected string[]`);
 		}
 	}
-	if (value.probes !== null && value.probes !== undefined) {
+	const hasProbes = value.probes !== null && value.probes !== undefined;
+	if (hasProbes) {
 		if (!isRecord(value.probes)) {
 			errors.push(`${path}.probes: expected object or null`);
 		} else {
@@ -110,22 +157,72 @@ function validatePublishedModel(value: unknown, path: string, errors: string[]):
 		}
 		if (
 			typeof value.health.consecutiveFailures !== "number" ||
+			!Number.isFinite(value.health.consecutiveFailures) ||
 			value.health.consecutiveFailures < 0
 		) {
 			errors.push(`${path}.health.consecutiveFailures: expected non-negative number`);
 		}
+		const sr = value.health.successRate7d;
+		if (sr !== null && sr !== undefined) {
+			if (typeof sr !== "number" || !Number.isFinite(sr) || sr < 0 || sr > 1) {
+				errors.push(`${path}.health.successRate7d: expected number in [0, 1] or null`);
+			}
+		}
+		const hits = value.health.rateLimitHits7d;
+		if (hits !== null && hits !== undefined && !isFiniteNonNeg(hits)) {
+			errors.push(
+				`${path}.health.rateLimitHits7d: expected non-negative finite number or null`,
+			);
+		}
+		const p50 = value.health.latencyP50Ms;
+		const p95 = value.health.latencyP95Ms;
+		if (p50 !== null && p50 !== undefined && !isFiniteNonNeg(p50)) {
+			errors.push(
+				`${path}.health.latencyP50Ms: expected non-negative finite number or null`,
+			);
+		}
+		if (p95 !== null && p95 !== undefined && !isFiniteNonNeg(p95)) {
+			errors.push(
+				`${path}.health.latencyP95Ms: expected non-negative finite number or null`,
+			);
+		}
+		if (typeof p50 === "number" && typeof p95 === "number" && p95 < p50) {
+			errors.push(`${path}.health.latencyP95Ms: must be >= latencyP50Ms`);
+		}
 	}
 	if (!isStringArray(value.tags)) errors.push(`${path}.tags: expected string[]`);
+
+	return {
+		id: isNonEmptyString(value.id) ? value.id : undefined,
+		hasProbes,
+	};
 }
 
-function validateRevokedEntry(value: unknown, path: string, errors: string[]): void {
+function validateRevokedEntry(
+	value: unknown,
+	path: string,
+	errors: string[],
+	expectedProvider?: string,
+): string | undefined {
 	if (!isRecord(value)) {
 		errors.push(`${path}: expected object`);
-		return;
+		return undefined;
 	}
-	if (!isNonEmptyString(value.id)) errors.push(`${path}.id: expected non-empty string`);
+	if (!isNonEmptyString(value.id)) {
+		errors.push(`${path}.id: expected non-empty string`);
+	} else if (isReservedId(value.id)) {
+		errors.push(`${path}.id: reserved ID "${value.id}" is forbidden`);
+	}
 	if (!isNonEmptyString(value.qualifiedId)) {
 		errors.push(`${path}.qualifiedId: expected non-empty string`);
+	} else if (
+		expectedProvider &&
+		isNonEmptyString(value.id) &&
+		value.qualifiedId !== `${expectedProvider}/${value.id}`
+	) {
+		errors.push(
+			`${path}.qualifiedId: expected "${expectedProvider}/${value.id}", got "${value.qualifiedId}"`,
+		);
 	}
 	if (typeof value.reason !== "string" || !VALID_REVOKED_REASONS.has(value.reason)) {
 		errors.push(`${path}.reason: invalid value "${String(value.reason)}"`);
@@ -133,6 +230,31 @@ function validateRevokedEntry(value: unknown, path: string, errors: string[]): v
 	if (!isIsoDate(value.detectedAt)) errors.push(`${path}.detectedAt: expected ISO date`);
 	if (typeof value.looksFreeBySuffix !== "boolean") {
 		errors.push(`${path}.looksFreeBySuffix: expected boolean`);
+	}
+	return isNonEmptyString(value.id) ? value.id : undefined;
+}
+
+function validateChangeEvent(value: unknown, path: string, errors: string[]): void {
+	if (!isRecord(value)) {
+		errors.push(`${path}: expected object`);
+		return;
+	}
+	if (!isNonEmptyString(value.id)) errors.push(`${path}.id: expected non-empty string`);
+	if (typeof value.kind !== "string" || !VALID_EVENT_KINDS.has(value.kind)) {
+		errors.push(`${path}.kind: invalid value "${String(value.kind)}"`);
+	}
+	if (!isNonEmptyString(value.provider)) {
+		errors.push(`${path}.provider: expected non-empty string`);
+	}
+	if (!isNonEmptyString(value.modelId)) {
+		errors.push(`${path}.modelId: expected non-empty string`);
+	}
+	if (!isNonEmptyString(value.qualifiedId)) {
+		errors.push(`${path}.qualifiedId: expected non-empty string`);
+	}
+	if (!isIsoDate(value.detectedAt)) errors.push(`${path}.detectedAt: expected ISO date`);
+	if (!isNonEmptyString(value.summary)) {
+		errors.push(`${path}.summary: expected non-empty string`);
 	}
 }
 
@@ -143,8 +265,18 @@ export function validateProviderOutput(data: unknown, prefix = "$"): ValidationR
 	if (data.schemaVersion !== 1) {
 		errors.push(`${prefix}.schemaVersion: expected 1`);
 	}
+	let providerName: string | undefined;
 	if (!isNonEmptyString(data.provider)) {
 		errors.push(`${prefix}.provider: expected non-empty string`);
+	} else {
+		try {
+			assertSafeProviderName(data.provider);
+			providerName = data.provider;
+		} catch (error) {
+			errors.push(
+				`${prefix}.provider: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 	}
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
@@ -152,29 +284,66 @@ export function validateProviderOutput(data: unknown, prefix = "$"): ValidationR
 	if (!isNonEmptyString(data.source)) {
 		errors.push(`${prefix}.source: expected non-empty string`);
 	}
-	if (typeof data.catalogCount !== "number" || data.catalogCount < 0) {
+	if (!isFiniteNonNeg(data.catalogCount)) {
 		errors.push(`${prefix}.catalogCount: expected non-negative number`);
 	}
+
+	const activeIds = new Set<string>();
 	if (!Array.isArray(data.models)) {
 		errors.push(`${prefix}.models: expected array`);
 	} else {
 		data.models.forEach((m, i) => {
-			validatePublishedModel(m, `${prefix}.models[${i}]`, errors);
+			const info = validatePublishedModel(
+				m,
+				`${prefix}.models[${i}]`,
+				errors,
+				providerName,
+			);
+			if (info.id) {
+				if (activeIds.has(info.id)) {
+					errors.push(`${prefix}.models[${i}].id: duplicate model ID "${info.id}"`);
+				}
+				activeIds.add(info.id);
+			}
 		});
 	}
+
+	const revokedIds = new Set<string>();
 	if (!Array.isArray(data.revoked)) {
 		errors.push(`${prefix}.revoked: expected array`);
 	} else {
 		data.revoked.forEach((r, i) => {
-			validateRevokedEntry(r, `${prefix}.revoked[${i}]`, errors);
+			const id = validateRevokedEntry(r, `${prefix}.revoked[${i}]`, errors, providerName);
+			if (id) {
+				if (revokedIds.has(id)) {
+					errors.push(`${prefix}.revoked[${i}].id: duplicate revoked ID "${id}"`);
+				}
+				if (activeIds.has(id)) {
+					errors.push(`${prefix}.revoked[${i}].id: "${id}" is both active and revoked`);
+				}
+				revokedIds.add(id);
+			}
 		});
 	}
+
 	if (!isRecord(data.profiles)) {
 		errors.push(`${prefix}.profiles: expected object`);
 	} else {
 		for (const profile of VALID_PROFILES) {
-			if (!isStringArray(data.profiles[profile])) {
+			const list = data.profiles[profile];
+			if (!isStringArray(list)) {
 				errors.push(`${prefix}.profiles.${profile}: expected string[]`);
+			} else {
+				const seen = new Set<string>();
+				for (const id of list as string[]) {
+					if (seen.has(id)) {
+						errors.push(`${prefix}.profiles.${profile}: duplicate ID "${id}"`);
+					}
+					seen.add(id);
+					if (!activeIds.has(id)) {
+						errors.push(`${prefix}.profiles.${profile}: "${id}" is not in active models`);
+					}
+				}
 			}
 		}
 	}
@@ -187,8 +356,11 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 	if (!isRecord(data)) return { ok: false, errors: [`${prefix}: expected object`] };
 
 	if (data.schemaVersion !== 1) errors.push(`${prefix}.schemaVersion: expected 1`);
+	let providerName: string | undefined;
 	if (!isNonEmptyString(data.provider)) {
 		errors.push(`${prefix}.provider: expected non-empty string`);
+	} else {
+		providerName = data.provider;
 	}
 	if (
 		typeof data.profile !== "string" ||
@@ -199,13 +371,31 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
 	}
-	if (!isStringArray(data.models)) errors.push(`${prefix}.models: expected string[]`);
+	if (!isStringArray(data.models)) {
+		errors.push(`${prefix}.models: expected string[]`);
+	}
+	const entryIds: string[] = [];
 	if (!Array.isArray(data.entries)) {
 		errors.push(`${prefix}.entries: expected array`);
 	} else {
 		data.entries.forEach((entry, i) => {
-			validatePublishedModel(entry, `${prefix}.entries[${i}]`, errors);
+			const info = validatePublishedModel(
+				entry,
+				`${prefix}.entries[${i}]`,
+				errors,
+				providerName,
+			);
+			if (info.id) entryIds.push(info.id);
 		});
+	}
+	if (isStringArray(data.models) && Array.isArray(data.entries)) {
+		const modelIds = data.models as string[];
+		if (
+			modelIds.length !== entryIds.length ||
+			modelIds.some((id, idx) => id !== entryIds[idx])
+		) {
+			errors.push(`${prefix}.models: does not match entries ID order`);
+		}
 	}
 
 	return { ok: errors.length === 0, errors };
@@ -222,46 +412,100 @@ export function validateAllProvidersOutput(
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
 	}
-	if (!isRecord(data.summary)) {
-		errors.push(`${prefix}.summary: expected object`);
-	} else {
-		for (const key of [
-			"providerCount",
-			"activeFreeCount",
-			"revokedCount",
-			"probeVerifiedCount",
-		]) {
-			if (typeof data.summary[key] !== "number" || data.summary[key] < 0) {
-				errors.push(`${prefix}.summary.${key}: expected non-negative number`);
-			}
-		}
-	}
+
+	let providerCountActual = 0;
 	if (!isRecord(data.providers)) {
 		errors.push(`${prefix}.providers: expected object`);
 	} else {
+		const providerKeys = Object.keys(data.providers);
+		providerCountActual = providerKeys.length;
 		for (const [name, providerData] of Object.entries(data.providers)) {
 			const res = validateProviderOutput(providerData, `${prefix}.providers.${name}`);
 			errors.push(...res.errors);
+			if (isRecord(providerData) && providerData.provider !== name) {
+				errors.push(`${prefix}.providers.${name}.provider: key mismatch`);
+			}
 		}
 	}
+
+	let activeCountActual = 0;
+	let probeVerifiedActual = 0;
+	const uniqueIds = new Set<string>();
+	const qualifiedSeen = new Set<string>();
 	if (!Array.isArray(data.models)) {
 		errors.push(`${prefix}.models: expected array`);
 	} else {
+		activeCountActual = data.models.length;
 		data.models.forEach((model, i) => {
-			validatePublishedModel(model, `${prefix}.models[${i}]`, errors);
-			if (!isRecord(model) || !isNonEmptyString(model.provider)) {
+			const prov =
+				isRecord(model) && isNonEmptyString(model.provider) ? model.provider : undefined;
+			const info = validatePublishedModel(model, `${prefix}.models[${i}]`, errors, prov);
+			if (!prov) {
 				errors.push(`${prefix}.models[${i}].provider: expected non-empty string`);
 			}
+			if (info.id && prov) {
+				uniqueIds.add(info.id);
+				const q = `${prov}/${info.id}`;
+				if (qualifiedSeen.has(q)) {
+					errors.push(`${prefix}.models[${i}]: duplicate qualifiedId "${q}"`);
+				}
+				qualifiedSeen.add(q);
+			}
+			if (info.hasProbes) probeVerifiedActual += 1;
 		});
 	}
+
+	let revokedCountActual = 0;
 	if (!Array.isArray(data.revoked)) {
 		errors.push(`${prefix}.revoked: expected array`);
 	} else {
+		revokedCountActual = data.revoked.length;
 		data.revoked.forEach((r, i) => {
-			validateRevokedEntry(r, `${prefix}.revoked[${i}]`, errors);
+			const prov = isRecord(r) && isNonEmptyString(r.provider) ? r.provider : undefined;
+			validateRevokedEntry(r, `${prefix}.revoked[${i}]`, errors, prov);
 		});
 	}
-	if (!Array.isArray(data.events)) errors.push(`${prefix}.events: expected array`);
+
+	if (!isRecord(data.summary)) {
+		errors.push(`${prefix}.summary: expected object`);
+	} else {
+		if (data.summary.providerCount !== providerCountActual) {
+			errors.push(
+				`${prefix}.summary.providerCount: expected ${providerCountActual}, got ${String(data.summary.providerCount)}`,
+			);
+		}
+		if (data.summary.activeFreeCount !== activeCountActual) {
+			errors.push(
+				`${prefix}.summary.activeFreeCount: expected ${activeCountActual}, got ${String(data.summary.activeFreeCount)}`,
+			);
+		}
+		if (
+			data.summary.uniqueFreeCount !== undefined &&
+			data.summary.uniqueFreeCount !== uniqueIds.size
+		) {
+			errors.push(
+				`${prefix}.summary.uniqueFreeCount: expected ${uniqueIds.size}, got ${String(data.summary.uniqueFreeCount)}`,
+			);
+		}
+		if (data.summary.revokedCount !== revokedCountActual) {
+			errors.push(
+				`${prefix}.summary.revokedCount: expected ${revokedCountActual}, got ${String(data.summary.revokedCount)}`,
+			);
+		}
+		if (data.summary.probeVerifiedCount !== probeVerifiedActual) {
+			errors.push(
+				`${prefix}.summary.probeVerifiedCount: expected ${probeVerifiedActual}, got ${String(data.summary.probeVerifiedCount)}`,
+			);
+		}
+	}
+
+	if (!Array.isArray(data.events)) {
+		errors.push(`${prefix}.events: expected array`);
+	} else {
+		data.events.forEach((ev, i) => {
+			validateChangeEvent(ev, `${prefix}.events[${i}]`, errors);
+		});
+	}
 
 	return { ok: errors.length === 0, errors };
 }

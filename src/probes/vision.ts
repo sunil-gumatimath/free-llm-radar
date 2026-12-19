@@ -1,6 +1,9 @@
 import { deflateSync } from "node:zlib";
+import { sanitizeErrorMessage } from "../config";
 import type { ProbeOutcome } from "../types";
 import type { ProbeClient } from "./client";
+
+const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
 
 function crc32(data: Uint8Array): number {
 	let crc = 0xffffffff;
@@ -83,10 +86,13 @@ export async function probeVision(
 		temperature: 0,
 	});
 
+	const secrets = client.apiKey ? [client.apiKey] : [];
 	if (!result.ok) {
 		return {
 			ok: false,
 			status: result.status,
+			abortStatus: ACCOUNT_ABORT_STATUSES.has(result.status) ? result.status : undefined,
+			abortedByGuard: result.abortedByGuard,
 			latencyMs: result.latencyMs,
 			error: result.error,
 		};
@@ -97,6 +103,10 @@ export async function probeVision(
 		ok,
 		status: result.status,
 		latencyMs: result.latencyMs,
-		...(ok ? {} : { error: `Expected "red", got "${result.text.slice(0, 40)}".` }),
+		...(ok
+			? {}
+			: {
+					error: `Expected "red", got "${sanitizeErrorMessage(result.text, secrets, 40)}".`,
+				}),
 	};
 }

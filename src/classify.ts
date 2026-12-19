@@ -8,6 +8,9 @@ import type {
 
 const MODERATION_PATTERN = /content[-_ ]?safety|safeguard|llama-guard|moderation/i;
 const AUDIO_PATTERN = /\blyria\b|\btts\b|\bwhisper\b|text-to-speech/i;
+const EMBEDDING_PATTERN = /\bembed(?:ding|dings)?\b|\brerank(?:er)?\b/i;
+const VIDEO_PATTERN = /\bvideo[-_ ]?gen\b|\btext[-_ ]?to[-_ ]?video\b|\bsora\b|\bveo\b/i;
+const ROUTER_ID_PATTERN = /(?:^|\/)(?:auto|smart-router|router)(?::|-|$)|-router(?::|$)/i;
 const TOOL_ONLY_DESCRIPTION_PATTERN =
 	/never generates text|only returns? the tool|constrained to the tools|constrained decoding model/i;
 const LOGGED_UPSTREAM_PATTERN =
@@ -38,6 +41,7 @@ export function classifyKind(
 		idLower === "openrouter/free" ||
 		idLower.startsWith("~") ||
 		tokenizer === "router" ||
+		ROUTER_ID_PATTERN.test(idLower) ||
 		(entry.advertised.autoRoutingModels?.length ?? 0) > 0
 	) {
 		return "router";
@@ -45,6 +49,20 @@ export function classifyKind(
 
 	if (MODERATION_PATTERN.test(entry.id)) {
 		return "moderation";
+	}
+
+	if (
+		EMBEDDING_PATTERN.test(entry.id) ||
+		(outMods.length > 0 && outMods.every((m) => m === "embeddings" || m === "embedding"))
+	) {
+		return "embedding";
+	}
+
+	if (
+		VIDEO_PATTERN.test(entry.id) ||
+		(outMods.length > 0 && outMods.every((m) => m === "video"))
+	) {
+		return "video";
 	}
 
 	if (

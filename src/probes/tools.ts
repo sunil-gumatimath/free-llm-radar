@@ -1,5 +1,8 @@
+import { sanitizeErrorMessage } from "../config";
 import type { ProbeOutcome } from "../types";
 import type { ProbeClient } from "./client";
+
+const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
 
 const WEATHER_TOOL = {
 	type: "function" as const,
@@ -21,6 +24,7 @@ export async function probeToolCall(
 	modelId: string,
 	options: { skipRoundTrip?: boolean } = {},
 ): Promise<ProbeOutcome> {
+	const secrets = client.apiKey ? [client.apiKey] : [];
 	const first = await client.chat({
 		model: modelId,
 		messages: [
@@ -39,6 +43,8 @@ export async function probeToolCall(
 		return {
 			ok: false,
 			status: first.status,
+			abortStatus: ACCOUNT_ABORT_STATUSES.has(first.status) ? first.status : undefined,
+			abortedByGuard: first.abortedByGuard,
 			latencyMs: first.latencyMs,
 			error: first.error,
 		};
@@ -72,7 +78,7 @@ export async function probeToolCall(
 			ok: false,
 			status: first.status,
 			latencyMs: first.latencyMs,
-			error: `Unexpected city argument "${parsedCity.slice(0, 40)}".`,
+			error: `Unexpected city argument "${sanitizeErrorMessage(parsedCity, secrets, 40)}".`,
 		};
 	}
 
@@ -101,6 +107,17 @@ export async function probeToolCall(
 		temperature: 0,
 	});
 
+	if (second.abortedByGuard || ACCOUNT_ABORT_STATUSES.has(second.status)) {
+		return {
+			ok: false,
+			status: second.status,
+			abortStatus: ACCOUNT_ABORT_STATUSES.has(second.status) ? second.status : undefined,
+			abortedByGuard: second.abortedByGuard,
+			latencyMs: first.latencyMs,
+			error: second.error ?? `Tool round-trip aborted (HTTP ${second.status}).`,
+		};
+	}
+
 	return {
 		ok: true,
 		status: first.status,
@@ -109,7 +126,9 @@ export async function probeToolCall(
 			roundTripOk: second.ok && second.text.length > 0,
 			roundTripStatus: second.status,
 			roundTripLatencyMs: second.latencyMs,
-			...(second.error ? { roundTripError: second.error } : {}),
+			...(second.error
+				? { roundTripError: sanitizeErrorMessage(second.error, secrets, 160) }
+				: {}),
 		},
 	};
 }

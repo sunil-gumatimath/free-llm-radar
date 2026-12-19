@@ -550,4 +550,142 @@ describe("probes", () => {
 		expect(httpAttempts).toBe(2);
 		expect(run.incompleteIds.has("a/one:free")).toBe(true);
 	});
+
+	test("propagates abortStatus from tool round-trip, reasoning effort loop, and json-math 402", async () => {
+		let toolStep = 0;
+		const toolClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				toolStep += 1;
+				if (toolStep === 1) {
+					return jsonResponse({
+						choices: [
+							{
+								message: {
+									content: null,
+									tool_calls: [
+										{
+											id: "c1",
+											type: "function",
+											function: { name: "get_weather", arguments: '{"city":"Tokyo"}' },
+										},
+									],
+								},
+							},
+						],
+					});
+				}
+				return new Response("rate limited", { status: 429 });
+			}) as unknown as typeof fetch,
+		});
+		const toolOutcome = await probeToolCall(toolClient, "m");
+		expect(toolOutcome.ok).toBe(false);
+		expect(toolOutcome.abortStatus).toBe(429);
+
+		let reasonStep = 0;
+		const reasonClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				reasonStep += 1;
+				if (reasonStep === 1) {
+					return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+				}
+				return new Response("payment required", { status: 402 });
+			}) as unknown as typeof fetch,
+		});
+		const reasonOutcome = await probeReasoning(reasonClient, "m", { checkEfforts: true });
+		expect(reasonStep).toBe(2); // stopped immediately on 402
+		expect(reasonOutcome.abortStatus).toBe(402);
+
+		let mathStep = 0;
+		const mathClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				mathStep += 1;
+				return new Response("payment required", { status: 402 });
+			}) as unknown as typeof fetch,
+		});
+		const mathOutcome = await probeFinanceMath(mathClient, "m");
+		expect(mathStep).toBe(1);
+		expect(mathOutcome.abortStatus).toBe(402);
+	});
+
+	test("caps oversized responses, avoids Bearer cache poisoning on 500, and handles maxRequests:NaN", async () => {
+		const hugeClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			maxResponseBytes: 64,
+			fetchFn: (async () =>
+				new Response(JSON.stringify({ pad: "x".repeat(500) }), {
+					status: 200,
+				})) as unknown as typeof fetch,
+		});
+		const huge = await hugeClient.chat({
+			model: "m",
+			messages: [{ role: "user", content: "hi" }],
+			max_tokens: 16,
+		});
+		expect(huge.ok).toBe(false);
+		expect(huge.error).toMatch(/byte limit/i);
+
+		// 500 on Bearer retry must NOT cache Bearer for the next call.
+		const headersSeen: Array<{ xApiKey: string | null; auth: string | null }> = [];
+		const flakyClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				const h = new Headers(init?.headers);
+				headersSeen.push({
+					xApiKey: h.get("x-api-key"),
+					auth: h.get("Authorization"),
+				});
+				if (headersSeen.length === 1) return new Response("unauth", { status: 401 });
+				if (headersSeen.length === 2) return new Response("err", { status: 500 });
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+		await flakyClient.chat({
+			model: "m",
+			messages: [{ role: "user", content: "1" }],
+			max_tokens: 8,
+		});
+		await flakyClient.chat({
+			model: "m",
+			messages: [{ role: "user", content: "2" }],
+			max_tokens: 8,
+		});
+		expect(headersSeen[2]).toEqual({ xApiKey: "k", auth: null });
+
+		// maxRequests: NaN falls back to bounded default instead of disabling cap.
+		let calls = 0;
+		const nanClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				calls += 1;
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const state: ProviderState = {
+			provider: "kilo",
+			source: "test",
+			lastRunAt: "2026-12-19T00:00:00.000Z",
+			lastCatalogCount: 1,
+			activeModels: { "a/one:free": makeModel({ id: "a/one:free" }) },
+			revoked: {},
+			events: [],
+		};
+		await runLiveProbes({
+			client: nanClient,
+			state,
+			catalogById: new Map([["a/one:free", makeCatalogEntry({ id: "a/one:free" })]]),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			maxRequests: Number.NaN,
+			maxDurationMs: 0,
+		});
+		expect(calls).toBe(0);
+	});
 });

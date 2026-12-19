@@ -61,6 +61,37 @@ describe("classify", () => {
 		expect(classifyModel(entry).privacyTier).toBe("logged-upstream");
 	});
 
+	test("classifies embedding, video, router IDs, and fails closed on non-boolean mayTrainOnYourPrompts", () => {
+		const base = {
+			qualifiedId: "kilo/x",
+			free: true,
+			freeSource: "isFree" as const,
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: false,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["text"],
+				supportedParameters: [],
+			},
+		};
+		expect(classifyModel({ ...base, id: "vendor/text-embedding-3:free" }).kind).toBe(
+			"embedding",
+		);
+		expect(classifyModel({ ...base, id: "vendor/video-gen:free" }).kind).toBe("video");
+		expect(classifyModel({ ...base, id: "vendor/smart-router:free" }).kind).toBe(
+			"router",
+		);
+		expect(
+			classifyModel({
+				...base,
+				id: "vendor/chat:free",
+				advertised: { ...base.advertised, mayTrainOnYourPrompts: true },
+			}).privacyTier,
+		).toBe("logged-upstream");
+	});
+
 	test("applies manual overrides with precedence over heuristics", () => {
 		const entry = byId.get("baidu/ernie-5.5-flash-preview:free")!;
 		const model = classifyModel(entry, {

@@ -23,19 +23,17 @@ export interface RunProbesOptions {
 	onlyModelIds?: readonly string[];
 	/** Hard cap on live HTTP inference requests for this provider run. Default 150. */
 	maxRequests?: number;
+	/** Hard wall-clock deadline (ms) for this provider sweep. Default 5 min. */
+	maxDurationMs?: number;
 }
 
 export const DEFAULT_MAX_PROBE_REQUESTS = 150;
+export const DEFAULT_MAX_PROBE_DURATION_MS = 300_000;
 const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
 
 export interface ProbeRunResult {
 	snapshots: Map<string, ModelProbeSnapshot>;
 	skipped: Array<{ id: string; reason: string }>;
-	/**
-	 * Models whose snapshot was cut short by sweep abort, budget exhaustion, or
-	 * an account-level HTTP 401/402/429 error — callers should avoid overwriting
-	 * a complete prior snapshot or penalizing 7d health/profiles for them.
-	 */
 	incompleteIds: Set<string>;
 	aborted: boolean;
 	abortReason?: string;
@@ -57,22 +55,30 @@ function isFreshHealthyModel(
 	if (!lastProbedAt) return false;
 	if ((model.health?.consecutiveFailures ?? 0) > 0) return false;
 	const probedMs = Date.parse(lastProbedAt);
-	if (!Number.isFinite(probedMs)) return false;
+	if (!Number.isFinite(probedMs) || probedMs > nowMs + 5 * 60_000) return false;
 	return nowMs - probedMs < skipFreshHours * 3_600_000;
 }
 
 interface ProbeBudget {
 	remaining: number;
+	deadlineMs: number;
 	aborted: boolean;
 	abortReason?: string;
 }
 
 function accountAbortStatus(outcome: ProbeOutcome): number | undefined {
-	return !outcome.ok &&
-		outcome.status !== undefined &&
-		ACCOUNT_ABORT_STATUSES.has(outcome.status)
-		? outcome.status
-		: undefined;
+	const candidate = outcome.abortStatus ?? outcome.status;
+	if (candidate !== undefined && ACCOUNT_ABORT_STATUSES.has(candidate)) {
+		if (!outcome.ok || outcome.abortStatus !== undefined) {
+			return candidate;
+		}
+	}
+	return undefined;
+}
+
+function resolveFiniteNonNegInt(value: number | undefined, fallback: number): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(0, Math.floor(value));
 }
 
 async function probeSingleModel(
@@ -87,12 +93,12 @@ async function probeSingleModel(
 	skipReason?: string;
 }> {
 	let incomplete = false;
-	const stopReason = (): string | undefined =>
-		budget.aborted
-			? (budget.abortReason ?? "provider sweep aborted")
-			: budget.remaining <= 0
-				? "probe request budget exhausted"
-				: undefined;
+	const stopReason = (): string | undefined => {
+		if (budget.aborted) return budget.abortReason ?? "provider sweep aborted";
+		if (Date.now() >= budget.deadlineMs) return "provider sweep deadline exceeded";
+		if (budget.remaining <= 0) return "probe request budget exhausted";
+		return undefined;
+	};
 
 	const initialStop = stopReason();
 	if (initialStop) {
@@ -106,7 +112,7 @@ async function probeSingleModel(
 			budget.abortReason = `provider sweep aborted after HTTP ${abortStatus}`;
 			incomplete = true;
 		}
-		if (outcome.skipped || guardState.blocked) {
+		if (outcome.skipped || outcome.abortedByGuard || guardState.blocked) {
 			incomplete = true;
 		}
 	};
@@ -220,17 +226,29 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 		concurrency = 2,
 		skipFreshHours = 0,
 		onlyModelIds,
-		maxRequests = DEFAULT_MAX_PROBE_REQUESTS,
+		maxRequests,
+		maxDurationMs,
 	} = options;
+	const safeMaxRequests = resolveFiniteNonNegInt(maxRequests, DEFAULT_MAX_PROBE_REQUESTS);
+	const safeMaxDurationMs = resolveFiniteNonNegInt(
+		maxDurationMs,
+		DEFAULT_MAX_PROBE_DURATION_MS,
+	);
 	const budget: ProbeBudget = {
-		remaining: Math.max(0, Math.floor(maxRequests)),
+		remaining: safeMaxRequests,
+		deadlineMs: Date.now() + safeMaxDurationMs,
 		aborted: false,
 	};
+
 	const makeModelClient = (guardState: { blocked: boolean }): ProbeClient => {
 		const modelGuard = (): string | undefined => {
 			if (budget.aborted) {
 				guardState.blocked = true;
 				return budget.abortReason ?? "provider sweep aborted";
+			}
+			if (Date.now() >= budget.deadlineMs) {
+				guardState.blocked = true;
+				return "provider sweep deadline exceeded";
 			}
 			if (budget.remaining <= 0) {
 				guardState.blocked = true;
@@ -239,8 +257,6 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 			budget.remaining -= 1;
 			return undefined;
 		};
-		// Prefer per-HTTP-attempt guarding (counts auth retries too); fall back to
-		// outer chat() wrapping for custom mock ProbeClient implementations.
 		return client.withAttemptGuard
 			? client.withAttemptGuard(modelGuard)
 			: {
@@ -291,7 +307,6 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 			continue;
 		}
 
-		// Double-locked cost gate — throws CostGateError if anything violates $0 guarantee.
 		assertFreeForProbe(catalogEntry, state);
 
 		if (isFreshHealthyModel(model, skipFreshHours, nowMs)) {
@@ -316,18 +331,19 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 			const idx = nextIndex++;
 			if (idx >= queue.length) return;
 			const model = queue[idx];
-			if (budget.aborted || budget.remaining <= 0) {
+			if (budget.aborted || Date.now() >= budget.deadlineMs || budget.remaining <= 0) {
 				skipped.push({
 					id: model.id,
 					reason: budget.aborted
 						? (budget.abortReason ?? "provider sweep aborted")
-						: "probe request budget exhausted",
+						: Date.now() >= budget.deadlineMs
+							? "provider sweep deadline exceeded"
+							: "probe request budget exhausted",
 				});
 				continue;
 			}
 			const catalogEntry = catalogById.get(model.id);
 			if (!catalogEntry) return;
-			// Re-verify right before issuing HTTP requests.
 			assertFreeForProbe(catalogEntry, state);
 			const guardState = { blocked: false };
 			const result = await probeSingleModel(

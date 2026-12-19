@@ -16,7 +16,7 @@
 		"kilo-auto/free": {
 			"kind": "router",
 			"privacyTier": "logged-upstream",
-			"notes": "Auto-rotates free models; Kilo warns prompts may be logged upstream and used for training."
+			"notes": "Auto-rotates free models; upstream warns prompts may be logged and used for training."
 		},
 		"openrouter/free": {
 			"kind": "router",
@@ -31,10 +31,10 @@
 			"notes": "Known to require reasoning enabled (400s on reasoning: { enabled: false })."
 		},
 		"recursive/flint-v1.1:free": {
-			"notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled."
+			"notes": "Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled."
 		},
 		"nvidia/nemotron-3.5-lightning:free": {
-			"notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat."
+			"notes": "Observed inaccurate finance arithmetic in benchmarks despite valid chat responses."
 		}
 	},
 	"seedRevoked": [
@@ -44,7 +44,7 @@
 			"reason": "flipped_paid",
 			"detectedAt": "2026-11-22T00:00:00.000Z",
 			"looksFreeBySuffix": true,
-			"note": "Recorded in claude-code-proxy/src/providers.ts as billing per token (isFree=false) while keeping :free suffix."
+			"note": "Billing per token (isFree=false) while keeping :free suffix."
 		},
 		{
 			"id": "baidu/ernie-5.5-flash-preview:free",
@@ -52,7 +52,7 @@
 			"reason": "flipped_paid",
 			"detectedAt": "2026-12-15T00:00:00.000Z",
 			"looksFreeBySuffix": true,
-			"note": "Recorded in ai-personal-finance-tracker as leaving the free tier (paid counterpart: baidu/ernie-5.5-flash-preview)."
+			"note": "Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview)."
 		},
 		{
 			"id": "inclusionai/ling-3.1-flash",
@@ -60,7 +60,7 @@
 			"reason": "flipped_paid",
 			"detectedAt": "2026-12-15T00:00:00.000Z",
 			"looksFreeBySuffix": false,
-			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as leaving the free catalog (now paid)."
+			"note": "Left the free catalog (now paid)."
 		},
 		{
 			"id": "inclusionai/ling-3.0-flash-fin:free",
@@ -68,7 +68,7 @@
 			"reason": "removed_from_catalog",
 			"detectedAt": "2026-12-15T00:00:00.000Z",
 			"looksFreeBySuffix": true,
-			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as retired from the free catalog."
+			"note": "Retired from the free catalog."
 		},
 		{
 			"id": "inclusionai/ling-3.0-flash:free",
@@ -76,7 +76,7 @@
 			"reason": "removed_from_catalog",
 			"detectedAt": "2026-12-15T00:00:00.000Z",
 			"looksFreeBySuffix": true,
-			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as a retired previous default."
+			"note": "Retired previous default model."
 		}
 	]
 }

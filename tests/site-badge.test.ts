@@ -4,6 +4,8 @@ import { normalizeOpenRouterCatalog } from "../src/adapters/openrouter";
 import { reconcileCatalog } from "../src/diff";
 import { buildBadgeEndpoint, renderBadgeSvg } from "../src/render/badge";
 import { buildAllProvidersOutput } from "../src/render/json";
+import { renderReadmeSection } from "../src/render/readme";
+import { escapeXml } from "../src/render/rss";
 import { renderStatusPage } from "../src/render/site";
 import baselineFixture from "./fixtures/kilo-catalog-baseline.json";
 
@@ -77,5 +79,53 @@ describe("multi-provider site & badges", () => {
 		// Raw closing script tag from model name must be escaped inside embedded JSON.
 		expect(html).not.toContain("INTELLECT-4 </script>");
 		expect(html).toContain("INTELLECT-4 \\u003c/script\\u003e");
+	});
+
+	test("strips invalid XML control chars, uses uniqueFreeCount, and escapes README backticks", () => {
+		// Escape XML 1.0 control chars using String.fromCharCode so source stays clean.
+		const nul = String.fromCharCode(0);
+		const bel = String.fromCharCode(7);
+		const bs = String.fromCharCode(8);
+		expect(escapeXml(`ok${nul}bad${bel}end`)).toBe("okbadend");
+		const svg = renderBadgeSvg(`radar${nul}`, `2${bs} free`);
+		expect(svg).not.toContain(nul);
+		expect(svg).not.toContain(bs);
+
+		// Overlapping model ID counted once in summary.uniqueFreeCount.
+		const overlapCatalog = normalizeOpenRouterCatalog(
+			{
+				data: [
+					{
+						id: "nvidia/nemotron-3.5-super-vl:free",
+						pricing: { prompt: "0", completion: "0" },
+					},
+				],
+			},
+			"https://openrouter.ai/api/v1/models",
+		);
+		const overlapState = reconcileCatalog({
+			catalog: overlapCatalog,
+			previousState: null,
+			overrides: { schemaVersion: 1, models: {}, seedRevoked: [] },
+			nowIso: "2026-12-19T12:05:00.000Z",
+		}).state;
+		const all = buildAllProvidersOutput([kiloState, overlapState]);
+		expect(all.summary.activeFreeCount).toBe(
+			Object.keys(kiloState.activeModels).length + 1,
+		);
+		expect(all.summary.uniqueFreeCount).toBe(Object.keys(kiloState.activeModels).length);
+
+		// Model ID with backticks uses wider CommonMark code fence.
+		const mdState = {
+			...kiloState,
+			activeModels: {
+				"bad`id": {
+					...Object.values(kiloState.activeModels)[0],
+					id: "bad`id",
+				},
+			},
+		};
+		const md = renderReadmeSection(mdState);
+		expect(md).toContain("``bad`id``");
 	});
 });

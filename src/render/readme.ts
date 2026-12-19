@@ -33,7 +33,22 @@ function formatLatency(ms: number | null | undefined): string {
 }
 
 function escapeCell(value: string): string {
-	return value.replaceAll("|", "\\|").replaceAll("\n", " ").trim();
+	return value
+		.replaceAll("|", "\\|")
+		.replace(/[\r\n]+/g, " ")
+		.trim();
+}
+
+/** CommonMark-safe inline code span that cannot be broken by backticks in IDs. */
+function inlineCode(value: string): string {
+	const clean = value.replace(/[\r\n]+/g, " ");
+	let maxRun = 0;
+	for (const match of clean.matchAll(/`+/g)) {
+		if (match[0].length > maxRun) maxRun = match[0].length;
+	}
+	const fence = "`".repeat(maxRun + 1);
+	const needsPad = clean.startsWith("`") || clean.endsWith("`");
+	return needsPad ? `${fence} ${clean} ${fence}` : `${fence}${clean}${fence}`;
 }
 
 function displayProviderName(provider: string): string {
@@ -68,7 +83,7 @@ export function renderReadmeSection(state: ProviderState): string {
 		if (model.advertised.mayTrainOnYourPrompts) notes.push("may train on prompts");
 		if (model.notes) notes.push(model.notes);
 		lines.push(
-			`| \`${escapeCell(model.id)}\` | ${model.kind} | ${model.privacyTier} | ${formatTokens(model.contextLength)} | ${formatTokens(model.maxOutput)} | ${formatProbe(model.probes?.chatText)} | ${formatProbe(model.probes?.toolCall)} | ${formatProbe(model.probes?.reasoningDisableable)} | ${formatProbe(model.probes?.jsonExtraction)} | ${formatProbe(model.probes?.financeMath)} | ${formatRate(model.health?.successRate7d)} | ${formatLatency(model.health?.latencyP50Ms)} | ${escapeCell(notes.join("; ") || "—")} |`,
+			`| ${inlineCode(escapeCell(model.id))} | ${model.kind} | ${model.privacyTier} | ${formatTokens(model.contextLength)} | ${formatTokens(model.maxOutput)} | ${formatProbe(model.probes?.chatText)} | ${formatProbe(model.probes?.toolCall)} | ${formatProbe(model.probes?.reasoningDisableable)} | ${formatProbe(model.probes?.jsonExtraction)} | ${formatProbe(model.probes?.financeMath)} | ${formatRate(model.health?.successRate7d)} | ${formatLatency(model.health?.latencyP50Ms)} | ${escapeCell(notes.join("; ") || "—")} |`,
 		);
 	}
 
@@ -79,13 +94,13 @@ export function renderReadmeSection(state: ProviderState): string {
 	if (hasProfiles) {
 		lines.push("", `#### Probe-Verified Profiles (${label})`, "");
 		lines.push(
-			`- **coding-agent:** ${profiles["coding-agent"].map((id) => `\`${id}\``).join(", ") || "—"}`,
+			`- **coding-agent:** ${profiles["coding-agent"].map((id) => inlineCode(escapeCell(id))).join(", ") || "—"}`,
 		);
 		lines.push(
-			`- **finance-json:** ${profiles["finance-json"].map((id) => `\`${id}\``).join(", ") || "—"}`,
+			`- **finance-json:** ${profiles["finance-json"].map((id) => inlineCode(escapeCell(id))).join(", ") || "—"}`,
 		);
 		lines.push(
-			`- **fast-chat:** ${profiles["fast-chat"].map((id) => `\`${id}\``).join(", ") || "—"}`,
+			`- **fast-chat:** ${profiles["fast-chat"].map((id) => inlineCode(escapeCell(id))).join(", ") || "—"}`,
 		);
 	}
 
@@ -99,7 +114,7 @@ export function renderReadmeSection(state: ProviderState): string {
 		);
 		for (const entry of revoked) {
 			lines.push(
-				`| \`${escapeCell(entry.id)}\` | ${entry.reason} | ${entry.detectedAt.slice(0, 10)} | ${entry.looksFreeBySuffix ? "yes" : "no"} | ${escapeCell(entry.note ?? "—")} |`,
+				`| ${inlineCode(escapeCell(entry.id))} | ${entry.reason} | ${entry.detectedAt.slice(0, 10)} | ${entry.looksFreeBySuffix ? "yes" : "no"} | ${escapeCell(entry.note ?? "—")} |`,
 			);
 		}
 	}

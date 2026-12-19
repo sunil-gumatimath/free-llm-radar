@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { writeJsonAtomic, writeTextAtomic } from "../state";
+import { assertSafeProviderName, writeJsonAtomic, writeTextAtomic } from "../state";
 import type { AllProvidersOutput, BadgeEndpoint } from "../types";
 import { escapeXml } from "./rss";
 
@@ -50,21 +50,24 @@ export async function emitBadges(
 	allOutput: AllProvidersOutput,
 ): Promise<string[]> {
 	const paths: string[] = [];
-	const totalFree = allOutput.summary.activeFreeCount;
-	const color = totalFree > 0 ? "#10b981" : "#ef4444";
+	// Use deduplicated unique model count across providers to avoid double-counting.
+	const uniqueFree =
+		allOutput.summary.uniqueFreeCount ?? new Set(allOutput.models.map((m) => m.id)).size;
+	const color = uniqueFree > 0 ? "#10b981" : "#ef4444";
 
 	const mainSvgPath = join(publicDir, "badge.svg");
 	await writeTextAtomic(
 		mainSvgPath,
-		renderBadgeSvg("free-llm-radar", `${totalFree} free`, color),
+		renderBadgeSvg("free-llm-radar", `${uniqueFree} free`, color),
 	);
 	paths.push(mainSvgPath);
 
 	const endpointPath = join(publicDir, "badge.json");
-	await writeJsonAtomic(endpointPath, buildBadgeEndpoint("free-llm-radar", totalFree));
+	await writeJsonAtomic(endpointPath, buildBadgeEndpoint("free-llm-radar", uniqueFree));
 	paths.push(endpointPath);
 
 	for (const [provider, data] of Object.entries(allOutput.providers)) {
+		assertSafeProviderName(provider);
 		const count = data.models.length;
 		const pPath = join(publicDir, `badge-${provider}.svg`);
 		await writeTextAtomic(

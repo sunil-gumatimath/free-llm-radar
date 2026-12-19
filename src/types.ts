@@ -1,6 +1,7 @@
 import type { ProviderName } from "./adapters/types";
 
-export type ModelKind = "chat" | "moderation" | "audio" | "image" | "router";
+export type ModelKind =
+	"chat" | "moderation" | "audio" | "image" | "embedding" | "video" | "router";
 
 export type PrivacyTier = "standard" | "router" | "stealth" | "logged-upstream";
 
@@ -86,6 +87,7 @@ export interface NormalizedCatalogEntry {
 	hasNonZeroExtraPricing: boolean;
 	pricingPresent?: boolean;
 	hasPositiveTokenPricing?: boolean;
+	invalidIsFree?: boolean;
 }
 
 export interface NormalizedCatalog {
@@ -121,6 +123,8 @@ export interface ProbeOutcome {
 	ok: boolean;
 	latencyMs?: number;
 	status?: number;
+	abortStatus?: number;
+	abortedByGuard?: boolean;
 	error?: string;
 	score?: number;
 	skipped?: boolean;
@@ -299,9 +303,12 @@ export interface PublishedModelWithProvider extends PublishedModel {
 export interface AllProvidersOutput {
 	schemaVersion: 1;
 	generatedAt: string;
+	oldestProviderAt?: string;
+	staleProviders?: string[];
 	summary: {
 		providerCount: number;
 		activeFreeCount: number;
+		uniqueFreeCount?: number;
 		revokedCount: number;
 		probeVerifiedCount: number;
 	};

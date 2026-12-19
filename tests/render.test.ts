@@ -89,15 +89,43 @@ describe("renderers", () => {
 	test("emits per-profile JSON files alongside v1/kilo.json", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "radar-render-"));
 		try {
-			const withProfiles = {
+			const id = "nvidia/nemotron-3.5-super-vl:free";
+			const probedAt = state.lastRunAt;
+			const probedState = {
 				...state,
-				profiles: {
-					"coding-agent": ["nvidia/nemotron-3.5-super-vl:free"],
-					"finance-json": [],
-					"fast-chat": ["nvidia/nemotron-3.5-super-vl:free"],
+				activeModels: {
+					...state.activeModels,
+					[id]: {
+						...state.activeModels[id],
+						privacyTier: "standard" as const,
+						advertised: {
+							...state.activeModels[id].advertised,
+							mayTrainOnYourPrompts: false,
+						},
+						probes: {
+							lastProbedAt: probedAt,
+							chatText: { ok: true, status: 200, latencyMs: 400 },
+							toolCall: { ok: true, status: 200, latencyMs: 500 },
+							reasoningDisableable: { ok: true, status: 200, latencyMs: 400 },
+							jsonExtraction: { ok: true, score: 1, status: 200 },
+							financeMath: { ok: true, score: 1, status: 200 },
+						},
+						health: {
+							samples: [],
+							consecutiveFailures: 0,
+							lastOkAt: probedAt,
+							lastProbedAt: probedAt,
+							lastFailedAt: null,
+							lastFailureStatus: null,
+							successRate7d: 1,
+							rateLimitHits7d: 0,
+							latencyP50Ms: 400,
+							latencyP95Ms: 400,
+						},
+					},
 				},
 			};
-			const { providerPath, profilePaths } = await emitProviderJson(dir, withProfiles);
+			const { providerPath, profilePaths } = await emitProviderJson(dir, probedState);
 			expect(providerPath).toContain("kilo.json");
 			expect(profilePaths.length).toBe(3);
 
@@ -105,8 +133,8 @@ describe("renderers", () => {
 				await Bun.file(join(dir, "v1", "profiles", "coding-agent.json")).text(),
 			) as { profile: string; models: string[]; entries: Array<{ id: string }> };
 			expect(coding.profile).toBe("coding-agent");
-			expect(coding.models).toEqual(["nvidia/nemotron-3.5-super-vl:free"]);
-			expect(coding.entries[0]?.id).toBe("nvidia/nemotron-3.5-super-vl:free");
+			expect(coding.models).toEqual([id]);
+			expect(coding.entries[0]?.id).toBe(id);
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}

@@ -475,7 +475,7 @@
         "consecutiveFailures": 0,
         "lastOkAt": null
       },
-      "notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat.",
+      "notes": "Observed inaccurate finance arithmetic in benchmarks despite valid chat responses.",
       "tags": [
         "reasoning",
         "tools"
@@ -724,7 +724,7 @@
         "consecutiveFailures": 0,
         "lastOkAt": null
       },
-      "notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
+      "notes": "Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
       "tags": [
         "reasoning",
         "structured-outputs",

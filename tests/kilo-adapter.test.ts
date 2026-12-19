@@ -67,6 +67,45 @@ describe("kilo adapter", () => {
 		expect(arrayPricing.free).toBe(false);
 	});
 
+	test("fails closed on non-boolean isFree, non-boolean mayTrainOnYourPrompts, reserved IDs, and free-first duplicates", () => {
+		const nonBoolFree = resolveKiloFreeStatus({
+			id: "example/str-false",
+			isFree: "false",
+			pricing: { prompt: "0", completion: "0" },
+		});
+		expect(nonBoolFree.free).toBe(false);
+		expect(nonBoolFree.invalidIsFree).toBe(true);
+
+		const catalog = normalizeKiloCatalog(
+			{
+				data: [
+					{
+						id: "constructor",
+						isFree: true,
+						pricing: { prompt: "0", completion: "0" },
+					},
+					{
+						id: "dup/model:free",
+						isFree: true,
+						mayTrainOnYourPrompts: "true",
+						pricing: { prompt: "0", completion: "0" },
+					},
+					{
+						id: "dup/model:free",
+						isFree: false,
+						pricing: { prompt: "0", completion: "0" },
+					},
+				],
+			},
+			"https://kilo.test/models?secret=abc",
+		);
+		expect(catalog.source).toBe("https://kilo.test/models");
+		expect(catalog.entries.length).toBe(1);
+		expect(catalog.entries[0]?.id).toBe("dup/model:free");
+		expect(catalog.entries[0]?.free).toBe(false);
+		expect(catalog.entries[0]?.advertised.mayTrainOnYourPrompts).toBe(true);
+	});
+
 	test("never trusts :free suffix when isFree and pricing are absent", () => {
 		const result = resolveKiloFreeStatus({ id: "example/trap:free" });
 		expect(result.free).toBe(false);

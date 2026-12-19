@@ -3,7 +3,10 @@ import { writeTextAtomic } from "../state";
 import type { ChangeEvent, ProviderState } from "../types";
 
 export function escapeXml(value: string): string {
-	return value
+	// Strip XML 1.0 illegal control characters before entity escaping.
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: XML 1.0 sanitization
+	const cleaned = value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, "");
+	return cleaned
 		.replaceAll("&", "&amp;")
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;")
