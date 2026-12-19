@@ -102,7 +102,13 @@ export async function probeJsonExtraction(
 		if (!res.ok) {
 			lastError = res.error;
 			results[testCase.name] = false;
-			if (res.status === 429 || res.status === 404 || res.status === 401) break;
+			if (
+				res.abortedByGuard ||
+				res.status === 429 ||
+				res.status === 404 ||
+				res.status === 401
+			)
+				break;
 			continue;
 		}
 		const { obj } = parseJsonObject(res.text);
@@ -171,7 +177,13 @@ export async function probeFinanceMath(
 		if (!res.ok) {
 			lastError = res.error;
 			results[testCase.name] = false;
-			if (res.status === 429 || res.status === 404 || res.status === 401) break;
+			if (
+				res.abortedByGuard ||
+				res.status === 429 ||
+				res.status === 404 ||
+				res.status === 401
+			)
+				break;
 			continue;
 		}
 		const { obj } = parseJsonObject(res.text);

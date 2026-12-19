@@ -448,13 +448,15 @@ describe("probes", () => {
 			concurrency: 1,
 		});
 		expect(calls).toBe(1);
+		expect(aborted.aborted).toBe(true);
 		expect(aborted.snapshots.size).toBe(1);
+		expect(aborted.incompleteIds.has("a/first:free")).toBe(true);
 		expect(aborted.skipped.map((s) => s.id).sort()).toEqual([
 			"b/second:free",
 			"c/router:free",
 		]);
 
-		// Budget caps total live requests.
+		// Budget caps total live requests and marks cut-short snapshot incomplete.
 		let budgetCalls = 0;
 		const okClient = createProbeClient({
 			baseUrl: "https://kilo.test",
@@ -465,7 +467,7 @@ describe("probes", () => {
 			}) as unknown as typeof fetch,
 		});
 		const budgetIds = ["a/one:free", "b/two:free"];
-		await runLiveProbes({
+		const budgeted = await runLiveProbes({
 			client: okClient,
 			state: mkState(budgetIds),
 			catalogById: catalog(budgetIds),
@@ -474,5 +476,78 @@ describe("probes", () => {
 			maxRequests: 3,
 		});
 		expect(budgetCalls).toBe(3);
+		expect(budgeted.incompleteIds.has("a/one:free")).toBe(true);
+	});
+
+	test("caches Bearer auth after 401 retry and counts HTTP attempts against maxRequests", async () => {
+		const attempts: Array<{ xApiKey: string | null; auth: string | null }> = [];
+		const bearerOnlyClient = createProbeClient({
+			baseUrl: "https://kilo.test/api/gateway",
+			apiKey: "kilo-bearer-key",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				const headers = new Headers(init?.headers);
+				attempts.push({
+					xApiKey: headers.get("x-api-key"),
+					auth: headers.get("Authorization"),
+				});
+				if (headers.get("x-api-key")) {
+					return new Response("invalid scheme", { status: 401 });
+				}
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+
+		const first = await bearerOnlyClient.chat({
+			model: "vendor/chat:free",
+			messages: [{ role: "user", content: "hi" }],
+			max_tokens: 16,
+		});
+		const second = await bearerOnlyClient.chat({
+			model: "vendor/chat:free",
+			messages: [{ role: "user", content: "hi again" }],
+			max_tokens: 16,
+		});
+		expect(first.ok).toBe(true);
+		expect(second.ok).toBe(true);
+		// Only the first call retried; second call went straight to Bearer.
+		expect(attempts).toEqual([
+			{ xApiKey: "kilo-bearer-key", auth: null },
+			{ xApiKey: null, auth: "Bearer kilo-bearer-key" },
+			{ xApiKey: null, auth: "Bearer kilo-bearer-key" },
+		]);
+
+		// Now verify a fresh client under maxRequests=2 counts the 401 + Bearer retry as 2 HTTP calls.
+		let httpAttempts = 0;
+		const freshClient = createProbeClient({
+			baseUrl: "https://kilo.test/api/gateway",
+			apiKey: "kilo-bearer-key",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				httpAttempts += 1;
+				const headers = new Headers(init?.headers);
+				if (headers.get("x-api-key")) {
+					return new Response("invalid scheme", { status: 401 });
+				}
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const state: ProviderState = {
+			provider: "kilo",
+			source: "test",
+			lastRunAt: "2026-12-19T00:00:00.000Z",
+			lastCatalogCount: 1,
+			activeModels: { "a/one:free": makeModel({ id: "a/one:free" }) },
+			revoked: {},
+			events: [],
+		};
+		const run = await runLiveProbes({
+			client: freshClient,
+			state,
+			catalogById: new Map([["a/one:free", makeCatalogEntry({ id: "a/one:free" })]]),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: 1,
+			maxRequests: 2,
+		});
+		expect(httpAttempts).toBe(2);
+		expect(run.incompleteIds.has("a/one:free")).toBe(true);
 	});
 });

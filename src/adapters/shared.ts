@@ -46,27 +46,43 @@ export function positiveInt(value: unknown): number | undefined {
 	return Math.floor(n);
 }
 
+function extraPricingDisallowed(value: unknown): boolean {
+	if (value === undefined || value === null || value === "") return false;
+	// Fail closed: reject positive fees, negative sentinels (e.g. "-1" dynamic
+	// pricing), and unparseable non-empty values on any non-token pricing key.
+	return !priceIsZero(value);
+}
+
 export function inspectPricing(pricing: KiloPricingRaw | null | undefined): {
 	hasZeroTokenPricing: boolean;
 	hasNonZeroExtraPricing: boolean;
 	pricingPresent: boolean;
 	hasPositiveTokenPricing: boolean;
 } {
-	const pricingPresent = Boolean(pricing && typeof pricing === "object");
+	const pricingPresent = pricing !== undefined && pricing !== null;
+	const isPricingObject = Boolean(
+		pricingPresent && typeof pricing === "object" && !Array.isArray(pricing),
+	);
 	return {
 		pricingPresent,
 		hasZeroTokenPricing: Boolean(
-			pricing && priceIsZero(pricing.prompt) && priceIsZero(pricing.completion),
+			isPricingObject &&
+				pricing &&
+				priceIsZero(pricing.prompt) &&
+				priceIsZero(pricing.completion),
 		),
 		hasPositiveTokenPricing: Boolean(
-			pricing && (priceIsPositive(pricing.prompt) || priceIsPositive(pricing.completion)),
+			isPricingObject &&
+				pricing &&
+				(priceIsPositive(pricing.prompt) || priceIsPositive(pricing.completion)),
 		),
-		// Any positive non-token pricing field blocks, including cache fees and
-		// fields this code does not know about yet.
+		// Any non-zero or unparseable non-token pricing field blocks, including
+		// cache fees, dynamic "-1" sentinels, and future fields.
 		hasNonZeroExtraPricing: Boolean(
-			pricing &&
+			isPricingObject &&
+				pricing &&
 				Object.entries(pricing).some(
-					([key, value]) => !TOKEN_PRICING_KEYS.has(key) && priceIsPositive(value),
+					([key, value]) => !TOKEN_PRICING_KEYS.has(key) && extraPricingDisallowed(value),
 				),
 		),
 	};

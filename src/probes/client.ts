@@ -52,6 +52,7 @@ export interface ChatCompletionResult {
 	toolCalls: ChatToolCall[];
 	finishReason?: string;
 	error?: string;
+	abortedByGuard?: boolean;
 }
 
 export interface ProbeClient {
@@ -60,6 +61,7 @@ export interface ProbeClient {
 	timeoutMs: number;
 	fetchFn?: typeof fetch;
 	chat(request: ChatCompletionRequest): Promise<ChatCompletionResult>;
+	withAttemptGuard?(guard: () => string | undefined): ProbeClient;
 }
 
 export function chatCompletionsUrl(baseUrl: string): string {
@@ -131,90 +133,130 @@ export function createProbeClient(options: {
 	const preferXApiKey = options.preferXApiKey ?? true;
 	const fetchFn = options.fetchFn ?? fetch;
 	const secrets = apiKey ? [apiKey] : [];
+	// Cache the winning auth scheme across calls so Bearer-only Kilo keys don't
+	// pay a wasted 401 round-trip on every single probe request.
+	const authState = { useBearer: !preferXApiKey };
 
-	const send = (request: ChatCompletionRequest, useBearer: boolean) =>
-		fetchFn(url, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...(useBearer ? { Authorization: `Bearer ${apiKey}` } : { "x-api-key": apiKey }),
+	const makeInstance = (guard?: () => string | undefined): ProbeClient => {
+		const send = (request: ChatCompletionRequest, useBearer: boolean) =>
+			fetchFn(url, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					...(useBearer
+						? { Authorization: `Bearer ${apiKey}` }
+						: { "x-api-key": apiKey }),
+				},
+				body: JSON.stringify(request),
+				signal: AbortSignal.timeout(timeoutMs),
+			});
+
+		return {
+			baseUrl,
+			apiKey,
+			timeoutMs,
+			fetchFn,
+			withAttemptGuard(nextGuard: () => string | undefined): ProbeClient {
+				return makeInstance(nextGuard);
 			},
-			body: JSON.stringify(request),
-			signal: AbortSignal.timeout(timeoutMs),
-		});
-
-	return {
-		baseUrl,
-		apiKey,
-		timeoutMs,
-		fetchFn,
-		async chat(request: ChatCompletionRequest): Promise<ChatCompletionResult> {
-			const startedAt = Date.now();
-			let response: Response;
-			try {
-				response = await send(request, !preferXApiKey);
-				if (response.status === 401 && apiKey && preferXApiKey) {
-					await response.body?.cancel().catch(() => {});
-					response = await send(request, true);
+			async chat(request: ChatCompletionRequest): Promise<ChatCompletionResult> {
+				const startedAt = Date.now();
+				let response: Response;
+				try {
+					const firstBlock = guard?.();
+					if (firstBlock) {
+						return {
+							ok: false,
+							status: 0,
+							latencyMs: 0,
+							text: "",
+							toolCalls: [],
+							error: firstBlock,
+							abortedByGuard: true,
+						};
+					}
+					const usedBearer = authState.useBearer;
+					response = await send(request, usedBearer);
+					if (response.status === 401 && apiKey && !usedBearer) {
+						await response.body?.cancel().catch(() => {});
+						const retryBlock = guard?.();
+						if (retryBlock) {
+							return {
+								ok: false,
+								status: 0,
+								latencyMs: Date.now() - startedAt,
+								text: "",
+								toolCalls: [],
+								error: retryBlock,
+								abortedByGuard: true,
+							};
+						}
+						response = await send(request, true);
+						if (response.status !== 401) {
+							authState.useBearer = true;
+						}
+					}
+				} catch (error) {
+					return {
+						ok: false,
+						status: 0,
+						latencyMs: Date.now() - startedAt,
+						text: "",
+						toolCalls: [],
+						error: sanitizeErrorMessage(error, secrets, 180),
+					};
 				}
-			} catch (error) {
-				return {
-					ok: false,
-					status: 0,
-					latencyMs: Date.now() - startedAt,
-					text: "",
-					toolCalls: [],
-					error: sanitizeErrorMessage(error, secrets, 180),
-				};
-			}
 
-			const latencyMs = Date.now() - startedAt;
-			if (!response.ok) {
-				const body = await response.text().catch(() => "");
+				const latencyMs = Date.now() - startedAt;
+				if (!response.ok) {
+					const body = await response.text().catch(() => "");
+					return {
+						ok: false,
+						status: response.status,
+						latencyMs,
+						text: "",
+						toolCalls: [],
+						error: body
+							? sanitizeErrorMessage(body, secrets, 160)
+							: `HTTP ${response.status}`,
+					};
+				}
+
+				let json: unknown;
+				try {
+					json = await response.json();
+				} catch (error) {
+					return {
+						ok: false,
+						status: response.status,
+						latencyMs,
+						text: "",
+						toolCalls: [],
+						error: `Invalid JSON response: ${sanitizeErrorMessage(error, secrets, 120)}`,
+					};
+				}
+
+				const choice = (
+					json as {
+						choices?: Array<{
+							message?: { content?: unknown; tool_calls?: unknown };
+							finish_reason?: unknown;
+						}>;
+					}
+				)?.choices?.[0];
+
 				return {
-					ok: false,
+					ok: true,
 					status: response.status,
 					latencyMs,
-					text: "",
-					toolCalls: [],
-					error: body
-						? sanitizeErrorMessage(body, secrets, 160)
-						: `HTTP ${response.status}`,
+					text: extractTextContent(choice?.message?.content),
+					toolCalls: extractToolCalls(choice?.message?.tool_calls),
+					finishReason:
+						typeof choice?.finish_reason === "string" ? choice.finish_reason : undefined,
 				};
-			}
-
-			let json: unknown;
-			try {
-				json = await response.json();
-			} catch (error) {
-				return {
-					ok: false,
-					status: response.status,
-					latencyMs,
-					text: "",
-					toolCalls: [],
-					error: `Invalid JSON response: ${sanitizeErrorMessage(error, secrets, 120)}`,
-				};
-			}
-
-			const choice = (
-				json as {
-					choices?: Array<{
-						message?: { content?: unknown; tool_calls?: unknown };
-						finish_reason?: unknown;
-					}>;
-				}
-			)?.choices?.[0];
-
-			return {
-				ok: true,
-				status: response.status,
-				latencyMs,
-				text: extractTextContent(choice?.message?.content),
-				toolCalls: extractToolCalls(choice?.message?.tool_calls),
-				finishReason:
-					typeof choice?.finish_reason === "string" ? choice.finish_reason : undefined,
-			};
-		},
+			},
+		};
 	};
+
+	return makeInstance();
 }

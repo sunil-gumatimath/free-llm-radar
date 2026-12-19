@@ -37,13 +37,16 @@ describe("kilo adapter", () => {
 		expect(result.freeSource).toBe("pricing");
 	});
 
-	test("flags positive cache and unknown pricing fields as extra fees", () => {
+	test("flags positive, sentinel, unparseable, and malformed pricing and aligns free=false", () => {
 		for (const pricing of [
 			{ prompt: "0", completion: "0", input_cache_read: "0.001" },
 			{ prompt: "0", completion: "0", some_future_fee: "1" },
+			{ prompt: "0", completion: "0", request: "-1" },
+			{ prompt: "0", completion: "0", request: "variable" },
 		]) {
 			const result = resolveKiloFreeStatus({ id: "example/x", isFree: true, pricing });
 			expect(result.hasNonZeroExtraPricing).toBe(true);
+			expect(result.free).toBe(false);
 		}
 		const paid = resolveKiloFreeStatus({
 			id: "example/y",
@@ -52,6 +55,16 @@ describe("kilo adapter", () => {
 		});
 		expect(paid.hasPositiveTokenPricing).toBe(true);
 		expect(paid.pricingPresent).toBe(true);
+		expect(paid.free).toBe(false);
+
+		const arrayPricing = resolveKiloFreeStatus({
+			id: "example/z",
+			isFree: true,
+			pricing: [] as unknown as Record<string, unknown>,
+		});
+		expect(arrayPricing.pricingPresent).toBe(true);
+		expect(arrayPricing.hasZeroTokenPricing).toBe(false);
+		expect(arrayPricing.free).toBe(false);
 	});
 
 	test("never trusts :free suffix when isFree and pricing are absent", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { classifyModel } from "../src/classify";
 import { recordProbeSample } from "../src/health";
 import { computeProfiles } from "../src/profiles";
 import type { ActiveModelState, ModelProbeSnapshot } from "../src/types";
@@ -181,7 +182,7 @@ describe("profiles", () => {
 						id: t1.id,
 						qualifiedId: t1.qualifiedId,
 						reason: "flipped_paid",
-						detectedAt: "2026-12-19T00:00:00.000Z",
+						detectedAt: "2026-12-17T06:00:00.000Z",
 						looksFreeBySuffix: true,
 					},
 				},
@@ -191,21 +192,99 @@ describe("profiles", () => {
 		);
 		expect(afterRevoked["coding-agent"]).toEqual([]);
 	});
-	test("expires stale probes and excludes train-on-prompts from coding/finance", () => {
+	test("expires stale probes, fails closed on invalid nowIso, and routes train-on-prompts accurately", () => {
 		const stale = makeProbedModel("stale/model:free", {
 			at: "2026-12-15T00:00:00.000Z",
 		});
-		const trains = makeProbedModel("trains/model:free");
-		trains.advertised.mayTrainOnYourPrompts = true;
-		const profiles = computeProfiles(
+		const classifiedTrain = classifyModel({
+			id: "trains/model:free",
+			qualifiedId: "kilo/trains/model:free",
+			free: true,
+			freeSource: "isFree",
+			contextLength: 256_000,
+			maxOutput: 65_536,
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: true,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["text"],
+				mayTrainOnYourPrompts: true,
+				supportedParameters: ["tools", "max_tokens"],
+			},
+		});
+		expect(classifiedTrain.privacyTier).toBe("logged-upstream");
+		const trains: ActiveModelState = {
+			...makeProbedModel("trains/model:free"),
+			privacyTier: classifiedTrain.privacyTier,
+			advertised: classifiedTrain.advertised,
+		};
+		const classifiedStealthTrain = classifyModel({
+			id: "stealth/glyph-cluster",
+			qualifiedId: "kilo/stealth/glyph-cluster",
+			free: true,
+			freeSource: "isFree",
+			contextLength: 256_000,
+			maxOutput: 256_000,
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: true,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["text"],
+				mayTrainOnYourPrompts: true,
+				supportedParameters: ["tools", "max_tokens"],
+			},
+		});
+		const stealthTrain: ActiveModelState = {
+			...makeProbedModel("stealth/glyph-cluster"),
+			privacyTier: classifiedStealthTrain.privacyTier,
+			advertised: classifiedStealthTrain.advertised,
+		};
+
+		const defaultProfiles = computeProfiles(
 			{
-				activeModels: { [stale.id]: stale, [trains.id]: trains },
+				activeModels: {
+					[stale.id]: stale,
+					[trains.id]: trains,
+					[stealthTrain.id]: stealthTrain,
+				},
 				revoked: {},
 			},
 			{ nowIso: "2026-12-19T00:00:00.000Z" },
 		);
-		expect(profiles["coding-agent"]).toEqual([]);
-		expect(profiles["finance-json"]).toEqual([]);
-		expect(profiles["fast-chat"]).toEqual(["trains/model:free"]);
+		expect(defaultProfiles["coding-agent"]).toEqual([]);
+		expect(defaultProfiles["finance-json"]).toEqual([]);
+		expect(defaultProfiles["fast-chat"]).toEqual(["trains/model:free"]);
+
+		const optInCoding = computeProfiles(
+			{
+				activeModels: { [trains.id]: trains, [stealthTrain.id]: stealthTrain },
+				revoked: {},
+			},
+			{
+				nowIso: "2026-12-19T00:00:00.000Z",
+				allowTrainOnPromptsInCoding: true,
+				allowStealthInCoding: true,
+			},
+		);
+		expect(optInCoding["coding-agent"]).toEqual([
+			"stealth/glyph-cluster",
+			"trains/model:free",
+		]);
+		expect(optInCoding["finance-json"]).toEqual([]);
+
+		// Invalid nowIso fails closed rather than letting stale/all models pass.
+		const invalidNow = computeProfiles(
+			{ activeModels: { [trains.id]: trains }, revoked: {} },
+			{ nowIso: "not-a-date" },
+		);
+		expect(invalidNow).toEqual({
+			"coding-agent": [],
+			"finance-json": [],
+			"fast-chat": [],
+		});
 	});
 });

@@ -33,8 +33,11 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 	const { hasZeroTokenPricing, hasNonZeroExtraPricing } = pricing;
 
 	if (typeof raw.isFree === "boolean") {
+		const pricingContradictsFree =
+			pricing.pricingPresent &&
+			(!hasZeroTokenPricing || hasNonZeroExtraPricing || pricing.hasPositiveTokenPricing);
 		return {
-			free: raw.isFree,
+			free: raw.isFree && !pricingContradictsFree,
 			freeSource: "isFree",
 			hasZeroTokenPricing,
 			hasNonZeroExtraPricing,

@@ -15,6 +15,7 @@ export interface RadarConfig {
 	probeConcurrency: number;
 	probeFreshHours: number;
 	allowStealthInCoding: boolean;
+	allowTrainOnPromptsInCoding: boolean;
 	probeModels: string[];
 	dataDir: string;
 	publicDir: string;
@@ -217,6 +218,9 @@ export function loadConfig(
 		probeFreshHours,
 		allowStealthInCoding:
 			hasFlag(argv, "allow-stealth") || envBool(env, "RADAR_ALLOW_STEALTH_CODING", false),
+		allowTrainOnPromptsInCoding:
+			hasFlag(argv, "allow-train-on-prompts") ||
+			envBool(env, "RADAR_ALLOW_TRAIN_CODING", false),
 		probeModels,
 		dataDir,
 		publicDir,

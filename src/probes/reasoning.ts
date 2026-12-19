@@ -48,7 +48,7 @@ export async function probeReasoning(
 			if (res.ok && res.text.length > 0) {
 				supportedEfforts.push(effort);
 			}
-			if (res.status === 429 || res.status === 404) {
+			if (res.abortedByGuard || res.status === 429 || res.status === 404) {
 				break;
 			}
 		}

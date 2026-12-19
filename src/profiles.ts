@@ -8,6 +8,8 @@ import type {
 
 export interface ComputeProfilesOptions {
 	allowStealthInCoding?: boolean;
+	/** Opt models disclosing `mayTrainOnYourPrompts: true` into `coding-agent`. */
+	allowTrainOnPromptsInCoding?: boolean;
 	/** Reference time for probe-staleness; defaults to now. */
 	nowIso?: string;
 	/** Max probe age for profile eligibility. Default 48h. */
@@ -36,29 +38,32 @@ function meetsStaticPolicy(
 	options: ComputeProfilesOptions,
 ): boolean {
 	if (model.kind !== "chat" || model.toolOnly) return false;
-	// Defence in depth: never recommend train-on-prompts models for
-	// coding/finance even if a stale state file still says "standard".
-	if (
-		(profile === "coding-agent" || profile === "finance-json") &&
-		model.advertised.mayTrainOnYourPrompts === true
-	) {
-		return false;
-	}
+	const trainsOnPrompts = model.advertised.mayTrainOnYourPrompts === true;
 
 	switch (profile) {
 		case "coding-agent": {
+			if (trainsOnPrompts && !options.allowTrainOnPromptsInCoding) return false;
 			const privacyOk =
 				model.privacyTier === "standard" ||
-				(Boolean(options.allowStealthInCoding) && model.privacyTier === "stealth");
+				(Boolean(options.allowStealthInCoding) && model.privacyTier === "stealth") ||
+				(Boolean(options.allowTrainOnPromptsInCoding) &&
+					model.privacyTier === "logged-upstream" &&
+					trainsOnPrompts);
 			if (!privacyOk) return false;
 			if ((model.contextLength ?? 0) < 128_000) return false;
 			if ((model.maxOutput ?? 0) < 32_768) return false;
 			return true;
 		}
 		case "finance-json":
-			return model.privacyTier === "standard";
+			// Strictly exclude train-on-prompts and non-standard privacy tiers.
+			return model.privacyTier === "standard" && !trainsOnPrompts;
 		case "fast-chat":
-			return model.privacyTier === "standard";
+			// Allow chat models whose only privacy flag is upstream training
+			// disclosure (routers like kilo-auto/* and stealth/* stay excluded).
+			return (
+				model.privacyTier === "standard" ||
+				(model.privacyTier === "logged-upstream" && trainsOnPrompts)
+			);
 	}
 }
 
@@ -113,7 +118,13 @@ function qualifiesForProfile(
 	if (!model.probes) return false;
 	const probedMs = Date.parse(model.probes.lastProbedAt);
 	const maxAgeMs = (options.maxProbeAgeHours ?? DEFAULT_MAX_PROBE_AGE_HOURS) * 3_600_000;
-	if (!Number.isFinite(probedMs) || nowMs - probedMs > maxAgeMs) return false;
+	if (
+		!Number.isFinite(nowMs) ||
+		!Number.isFinite(probedMs) ||
+		nowMs - probedMs > maxAgeMs
+	) {
+		return false;
+	}
 	if (model.health?.lastFailureStatus === 404) return false;
 
 	if (currentProbePassesProfile(model, profile)) {
