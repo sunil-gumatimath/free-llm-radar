@@ -1,0 +1,73 @@
+import { describe, expect, test } from "bun:test";
+import { normalizeKiloCatalog } from "../src/adapters/kilo";
+import { classifyModel, looksFreeBySuffix } from "../src/classify";
+import baselineFixture from "./fixtures/kilo-catalog-baseline.json";
+
+describe("classify", () => {
+	const entries = normalizeKiloCatalog(baselineFixture, "fixture://baseline").entries;
+	const byId = new Map(entries.map((entry) => [entry.id, entry]));
+
+	test("detects free-tier suffixes", () => {
+		expect(looksFreeBySuffix("foo/bar:free")).toBe(true);
+		expect(looksFreeBySuffix("upstage/solar-mini-4-5-free")).toBe(true);
+		expect(looksFreeBySuffix("stealth/glyph-cluster")).toBe(false);
+	});
+
+	test("classifies audio, moderation, router, stealth, and tool-only models", () => {
+		const lyria = classifyModel(byId.get("google/lyria-3-pro-preview")!);
+		expect(lyria.kind).toBe("audio");
+
+		const safety = classifyModel(byId.get("nvidia/nemotron-3.5-content-safety:free")!);
+		expect(safety.kind).toBe("moderation");
+		expect(safety.tags).toContain("moderation");
+
+		const autoFree = classifyModel(byId.get("kilo-auto/free")!);
+		expect(autoFree.kind).toBe("router");
+		expect(autoFree.privacyTier).toBe("logged-upstream");
+		expect(autoFree.advertised.mayTrainOnYourPrompts).toBe(true);
+
+		const glyph = classifyModel(byId.get("stealth/glyph-cluster")!);
+		expect(glyph.kind).toBe("chat");
+		expect(glyph.privacyTier).toBe("stealth");
+
+		const toolcall = classifyModel(byId.get("scaledown/toolcall:free")!);
+		expect(toolcall.kind).toBe("chat");
+		expect(toolcall.toolOnly).toBe(true);
+		expect(toolcall.tags).toContain("tool-only");
+	});
+
+	test("classifies image-only output modality as image", () => {
+		const imageModel = classifyModel({
+			id: "example/image-gen:free",
+			qualifiedId: "kilo/example/image-gen:free",
+			free: true,
+			freeSource: "isFree",
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: false,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["image"],
+				supportedParameters: [],
+			},
+		});
+		expect(imageModel.kind).toBe("image");
+	});
+
+	test("applies manual overrides with precedence over heuristics", () => {
+		const entry = byId.get("baidu/ernie-5.5-flash-preview:free")!;
+		const model = classifyModel(entry, {
+			[entry.id]: {
+				privacyTier: "logged-upstream",
+				toolOnly: true,
+				notes: "manual override",
+				tags: ["curated"],
+			},
+		});
+		expect(model.privacyTier).toBe("logged-upstream");
+		expect(model.toolOnly).toBe(true);
+		expect(model.notes).toBe("manual override");
+		expect(model.tags).toContain("curated");
+	});
+});

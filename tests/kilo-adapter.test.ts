@@ -1,0 +1,111 @@
+import { describe, expect, test } from "bun:test";
+import {
+	fetchKiloCatalog,
+	normalizeKiloCatalog,
+	resolveKiloFreeStatus,
+} from "../src/adapters/kilo";
+import baselineFixture from "./fixtures/kilo-catalog-baseline.json";
+
+describe("kilo adapter", () => {
+	test("prefers authoritative isFree over zero pricing", () => {
+		const result = resolveKiloFreeStatus({
+			id: "recursive/flint-v1.1",
+			isFree: false,
+			pricing: { prompt: "0", completion: "0" },
+		});
+		expect(result.free).toBe(false);
+		expect(result.freeSource).toBe("isFree");
+		expect(result.hasZeroTokenPricing).toBe(true);
+	});
+
+	test("rejects $0 token pricing with positive per-request fee on fallback", () => {
+		const result = resolveKiloFreeStatus({
+			id: "google/lyria-3-pro-preview",
+			pricing: { prompt: "0", completion: "0", request: "0.08" },
+		});
+		expect(result.free).toBe(false);
+		expect(result.freeSource).toBe("pricing");
+		expect(result.hasNonZeroExtraPricing).toBe(true);
+	});
+
+	test("accepts zero pricing fallback when isFree is omitted and no extra fees exist", () => {
+		const result = resolveKiloFreeStatus({
+			id: "example/free-chat",
+			pricing: { prompt: "0", completion: "0", request: "0" },
+		});
+		expect(result.free).toBe(true);
+		expect(result.freeSource).toBe("pricing");
+	});
+
+	test("never trusts :free suffix when isFree and pricing are absent", () => {
+		const result = resolveKiloFreeStatus({ id: "example/trap:free" });
+		expect(result.free).toBe(false);
+	});
+
+	test("normalizes { data } payload and bare array payloads", () => {
+		const fromObject = normalizeKiloCatalog(baselineFixture, "https://kilo.test/models");
+		expect(fromObject.entries.length).toBe(10);
+
+		const superVl = fromObject.entries.find(
+			(e) => e.id === "nvidia/nemotron-3.5-super-vl:free",
+		);
+		expect(superVl?.advertised.tools).toBe(true);
+		expect(superVl?.advertised.vision).toBe(true);
+		expect(superVl?.contextLength).toBe(1_000_000);
+		expect(superVl?.maxOutput).toBe(131_072);
+		expect(superVl?.advertised.mayTrainOnYourPrompts).toBe(true);
+
+		const fromArray = normalizeKiloCatalog(
+			baselineFixture.data,
+			"https://kilo.test/models",
+		);
+		expect(fromArray.entries.length).toBe(10);
+	});
+
+	test("throws on unexpected catalog payload shape", () => {
+		expect(() =>
+			normalizeKiloCatalog({ models: [] }, "https://kilo.test/models"),
+		).toThrow(/Unexpected kilo catalog payload/i);
+	});
+
+	test("falls back from Bearer to x-api-key on 401 and redacts secrets on errors", async () => {
+		const seenHeaders: Array<{ auth?: string | null; xApiKey?: string | null }> = [];
+		const fetchMock = (async (_url: string | URL | Request, init?: RequestInit) => {
+			const headers = new Headers(init?.headers);
+			seenHeaders.push({
+				auth: headers.get("Authorization"),
+				xApiKey: headers.get("x-api-key"),
+			});
+			if (seenHeaders.length === 1) {
+				return new Response("invalid token", { status: 401 });
+			}
+			return new Response(JSON.stringify(baselineFixture), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		}) as unknown as typeof fetch;
+
+		const catalog = await fetchKiloCatalog({
+			baseUrl: "https://kilo.test/api/gateway",
+			apiKey: "secret-key-999",
+			fetchFn: fetchMock,
+		});
+		expect(catalog.entries.length).toBe(10);
+		expect(seenHeaders).toEqual([
+			{ auth: "Bearer secret-key-999", xApiKey: null },
+			{ auth: null, xApiKey: "secret-key-999" },
+		]);
+
+		const failingFetch = (async () =>
+			new Response("rejected secret-key-999", {
+				status: 500,
+			})) as unknown as typeof fetch;
+		await expect(
+			fetchKiloCatalog({
+				baseUrl: "https://kilo.test/api/gateway",
+				apiKey: "secret-key-999",
+				fetchFn: failingFetch,
+			}),
+		).rejects.toThrow(/\[REDACTED\]/);
+	});
+});

@@ -1,0 +1,82 @@
+{
+	"schemaVersion": 1,
+	"models": {
+		"nvidia/nemotron-3.5-content-safety:free": {
+			"kind": "moderation",
+			"notes": "Guardrail/moderation endpoint, not a general-purpose chat model."
+		},
+		"scaledown/toolcall:free": {
+			"toolOnly": true,
+			"notes": "Constrained Decoding Model (CDM) — returns tool calls only, never answer text."
+		},
+		"scaledown/toolcall-fast:free": {
+			"toolOnly": true,
+			"notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only."
+		},
+		"kilo-auto/free": {
+			"kind": "router",
+			"privacyTier": "logged-upstream",
+			"notes": "Auto-rotates free models; Kilo warns prompts may be logged upstream and used for training."
+		},
+		"openrouter/free": {
+			"kind": "router",
+			"privacyTier": "router",
+			"notes": "Routes to an unpredictable free OpenRouter model per request."
+		},
+		"stealth/glyph-cluster": {
+			"privacyTier": "stealth",
+			"notes": "Anonymous early-access reasoning model; prompts and outputs are retained by the provider."
+		},
+		"z-ai/glm-5.3:free": {
+			"notes": "Known to require reasoning enabled (400s on reasoning: { enabled: false })."
+		},
+		"recursive/flint-v1.1:free": {
+			"notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled."
+		},
+		"nvidia/nemotron-3.5-lightning:free": {
+			"notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat."
+		}
+	},
+	"seedRevoked": [
+		{
+			"id": "thinkingmachines/inkling-2-small:free",
+			"qualifiedId": "kilo/thinkingmachines/inkling-2-small:free",
+			"reason": "flipped_paid",
+			"detectedAt": "2026-11-22T00:00:00.000Z",
+			"looksFreeBySuffix": true,
+			"note": "Recorded in claude-code-proxy/src/providers.ts as billing per token (isFree=false) while keeping :free suffix."
+		},
+		{
+			"id": "baidu/ernie-5.5-flash-preview:free",
+			"qualifiedId": "kilo/baidu/ernie-5.5-flash-preview:free",
+			"reason": "flipped_paid",
+			"detectedAt": "2026-12-15T00:00:00.000Z",
+			"looksFreeBySuffix": true,
+			"note": "Recorded in ai-personal-finance-tracker as leaving the free tier (paid counterpart: baidu/ernie-5.5-flash-preview)."
+		},
+		{
+			"id": "inclusionai/ling-3.1-flash",
+			"qualifiedId": "kilo/inclusionai/ling-3.1-flash",
+			"reason": "flipped_paid",
+			"detectedAt": "2026-12-15T00:00:00.000Z",
+			"looksFreeBySuffix": false,
+			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as leaving the free catalog (now paid)."
+		},
+		{
+			"id": "inclusionai/ling-3.0-flash-fin:free",
+			"qualifiedId": "kilo/inclusionai/ling-3.0-flash-fin:free",
+			"reason": "removed_from_catalog",
+			"detectedAt": "2026-12-15T00:00:00.000Z",
+			"looksFreeBySuffix": true,
+			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as retired from the free catalog."
+		},
+		{
+			"id": "inclusionai/ling-3.0-flash:free",
+			"qualifiedId": "kilo/inclusionai/ling-3.0-flash:free",
+			"reason": "removed_from_catalog",
+			"detectedAt": "2026-12-15T00:00:00.000Z",
+			"looksFreeBySuffix": true,
+			"note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as a retired previous default."
+		}
+	]
+}

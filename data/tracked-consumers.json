@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"consumers": [
+		{
+			"name": "claude-code-proxy",
+			"provider": "kilo",
+			"verifiedAt": "2026-11-22",
+			"source": "src/providers.ts (CAPABILITIES free: true)",
+			"defaultModel": "nvidia/nemotron-3.5-super-vl:free",
+			"requireStandardPrivacy": false,
+			"models": [
+				"kilo-auto/free",
+				"openrouter/free",
+				"nvidia/nemotron-3.5-super-vl:free",
+				"nvidia/nemotron-3-ultra-550b-a55b:free",
+				"nvidia/nemotron-3.5-lightning:free",
+				"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+				"stealth/glyph-cluster",
+				"baidu/ernie-5.5-flash-preview:free",
+				"inclusionai/ling-3.2-flash:free",
+				"recursive/flint-v1.0:free",
+				"reflection/beam-free",
+				"particle-ai/particle-1:free",
+				"liquid/lfm-3-1.7b:free"
+			]
+		},
+		{
+			"name": "ai-personal-finance-tracker",
+			"provider": "kilo",
+			"verifiedAt": "2026-12-15",
+			"source": "api/_services/_ai_kilocode.ts (FREE_MODELS)",
+			"defaultModel": "reflection/beam-contributor",
+			"requireStandardPrivacy": true,
+			"models": [
+				"reflection/beam-contributor",
+				"nvidia/nemotron-3-ultra-550b-a55b:free",
+				"meta/muse-ember-1.1:free",
+				"nvidia/nemotron-3.5-super-vl:free",
+				"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+				"upstage/solar-mini-4-5-free"
+			]
+		}
+	]
+}
