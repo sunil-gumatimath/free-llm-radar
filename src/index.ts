@@ -1,5 +1,6 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { kiloAdapter } from "./adapters/kilo";
 import { openrouterAdapter } from "./adapters/openrouter";
 import type { ProviderAdapter, ProviderName } from "./adapters/types";
@@ -13,26 +14,33 @@ import { computeConsumerDrift, reclassifyProviderState, reconcileCatalog } from 
 import { recordProbeSample } from "./health";
 import { createProbeClient } from "./probes/client";
 import { runLiveProbes } from "./probes/runner";
-import { computeProfiles } from "./profiles";
+import { computeProfiles, PROFILE_NAMES } from "./profiles";
 import { emitBadges } from "./render/badge";
 import { emitAllProvidersJson, emitProviderJson } from "./render/json";
-import { updateReadmeTable } from "./render/readme";
+import { renderMultiProviderReadmeSection, replaceReadmeSection } from "./render/readme";
 import { emitRssFeed } from "./render/rss";
 import { emitStatusPage } from "./render/site";
 import {
+	commitPublicDirectory,
 	loadOverrides,
 	loadState,
 	loadTrackedConsumers,
+	type PublicCommitHandle,
 	readJsonFile,
-	replaceDirectoryAtomic,
 	saveHistorySnapshot,
 	saveState,
+	validateStateObject,
+	writeTextAtomic,
 } from "./state";
 import type {
+	AllProvidersOutput,
 	ChangeEvent,
 	ConsumerDriftReport,
 	NormalizedCatalogEntry,
+	ProfileOutput,
+	ProviderOutput,
 	ProviderState,
+	RadarState,
 } from "./types";
 import {
 	assertValid,
@@ -46,12 +54,9 @@ const ADAPTERS: Record<ProviderName, ProviderAdapter> = {
 	openrouter: openrouterAdapter,
 };
 
-function isEnoent(error: unknown): boolean {
-	return (
-		typeof error === "object" &&
-		error !== null &&
-		"code" in error &&
-		(error as { code?: string }).code === "ENOENT"
+function allPersistedStates(state: RadarState): ProviderState[] {
+	return Object.values(state.providers).sort((a, b) =>
+		a.provider.localeCompare(b.provider),
 	);
 }
 
@@ -142,18 +147,25 @@ function printProfiles(providerState: ProviderState): void {
 	console.log(`  - fast-chat: ${profiles["fast-chat"].join(", ") || "(none)"}`);
 }
 
-async function emitAllArtifacts(
-	publicDir: string,
-	readmePath: string,
-	feedSiteUrl: string,
-	providerStates: readonly ProviderState[],
-	config: RadarConfig,
-	nowIso: string,
-): Promise<void> {
-	// Stage every generated file in a sibling directory, validate the complete
-	// set, then atomically swap into place so mid-emit failures never produce
-	// mixed-generation artifacts or leave orphan provider files behind.
-	const stageDir = join(dirname(publicDir), `.public-stage-${process.pid}-${Date.now()}`);
+async function commitAllArtifacts(options: {
+	config: RadarConfig;
+	state: RadarState;
+	saveStateFile: boolean;
+	providerStates: readonly ProviderState[];
+	pendingHistory: ReadonlyArray<{ state: ProviderState; newEvents: ChangeEvent[] }>;
+	nowIso: string;
+}): Promise<void> {
+	const { config, state, saveStateFile, providerStates, pendingHistory, nowIso } =
+		options;
+	if (providerStates.length === 0) {
+		throw new Error("Refusing to publish zero provider states.");
+	}
+
+	// Stage and validate EVERY output before mutating any target file.
+	const stageDir = join(
+		dirname(config.publicDir),
+		`.public-stage-${process.pid}-${Date.now()}`,
+	);
 	await mkdir(stageDir, { recursive: true });
 	const buildOptions = {
 		nowIso,
@@ -163,6 +175,14 @@ async function emitAllArtifacts(
 	};
 
 	const emitted: string[] = [];
+	let publicHandle: PublicCommitHandle | null = null;
+	let stateBackup: Uint8Array | null = null;
+	let hadState = false;
+	let readmeBackup: string | null = null;
+	let stateWritten = false;
+	let readmeWritten = false;
+	const statePath = join(config.dataDir, "state.json");
+
 	try {
 		for (const providerState of providerStates) {
 			const { providerPath, profilePaths } = await emitProviderJson(
@@ -179,23 +199,79 @@ async function emitAllArtifacts(
 			buildOptions,
 		);
 		emitted.push(allPath);
-		emitted.push(await emitRssFeed(stageDir, providerStates, { siteUrl: feedSiteUrl }));
+		emitted.push(
+			await emitRssFeed(stageDir, providerStates, { siteUrl: config.feedSiteUrl }),
+		);
 		emitted.push(...(await emitBadges(stageDir, allOutput)));
 		emitted.push(await emitStatusPage(stageDir, allOutput));
 
 		await validatePublishedOutputs(stageDir);
-		await replaceDirectoryAtomic(stageDir, publicDir);
+
+		const existingReadme = await Bun.file(config.readmePath).text();
+		const nextReadme = replaceReadmeSection(
+			existingReadme,
+			renderMultiProviderReadmeSection(providerStates),
+		);
+		validateStateObject(state, config.dataDir);
+
+		if (saveStateFile) {
+			const sf = Bun.file(statePath);
+			if (await sf.exists()) {
+				hadState = true;
+				stateBackup = new Uint8Array(await sf.arrayBuffer());
+			}
+		}
+		readmeBackup = existingReadme;
+
+		// Commit phase: state -> in-place atomic public/ -> README -> history.
+		if (saveStateFile) {
+			await saveState(config.dataDir, state);
+			stateWritten = true;
+		}
+		publicHandle = await commitPublicDirectory(stageDir, config.publicDir);
+		await writeTextAtomic(config.readmePath, nextReadme);
+		readmeWritten = true;
+
+		const historyPaths: string[] = [];
+		for (const item of pendingHistory) {
+			historyPaths.push(
+				await saveHistorySnapshot(
+					config.dataDir,
+					item.state,
+					item.newEvents,
+					config.historyRetentionDays,
+				),
+			);
+		}
+
+		await publicHandle.finalize();
+		console.log("\nArtifacts updated (staged, validated, and committed atomically):");
+		for (const filePath of emitted) {
+			console.log(`  - ${filePath.replace(stageDir, config.publicDir)}`);
+		}
+		console.log(`  - ${config.readmePath}`);
+		for (const hp of historyPaths) {
+			console.log(`  - ${hp}`);
+		}
 	} catch (error) {
+		if (readmeWritten && readmeBackup !== null) {
+			await writeTextAtomic(config.readmePath, readmeBackup).catch(() => {});
+		}
+		if (publicHandle) {
+			await publicHandle.rollback().catch(() => {});
+		}
+		if (stateWritten) {
+			if (hadState && stateBackup !== null) {
+				await writeTextAtomic(statePath, new TextDecoder().decode(stateBackup)).catch(
+					() => {},
+				);
+			} else {
+				await rm(statePath, { force: true }).catch(() => {});
+			}
+		}
 		await rm(stageDir, { recursive: true, force: true }).catch(() => {});
 		throw error;
 	}
-
-	await updateReadmeTable(readmePath, providerStates);
-	console.log("\nArtifacts updated (staged, validated, and swapped atomically):");
-	for (const filePath of emitted) {
-		console.log(`  - ${filePath.replace(stageDir, publicDir)}`);
-	}
-	console.log(`  - ${readmePath}`);
 }
 
 async function applyProbes(
@@ -287,33 +363,85 @@ export async function validatePublishedOutputs(publicDir: string): Promise<numbe
 	}
 
 	let checked = 0;
-	let providerFiles = 0;
+	const providerOutputs = new Map<string, ProviderOutput>();
+	let allOutput: AllProvidersOutput | null = null;
+
 	for (const file of jsonFiles) {
 		const fullPath = join(v1Dir, file);
 		const json = await readJsonFile<unknown>(fullPath);
 		if (file === "all.json") {
 			assertValid(validateAllProvidersOutput(json), `v1/${file}`);
+			allOutput = json as AllProvidersOutput;
 		} else {
 			assertValid(validateProviderOutput(json), `v1/${file}`);
-			providerFiles += 1;
+			const parsed = json as ProviderOutput;
+			const expectedName = file.slice(0, -".json".length);
+			if (parsed.provider !== expectedName) {
+				throw new Error(
+					`Provider mismatch in v1/${file}: expected "${expectedName}", got "${parsed.provider}".`,
+				);
+			}
+			providerOutputs.set(parsed.provider, parsed);
 		}
 		checked += 1;
 	}
-	if (providerFiles === 0) {
+	if (providerOutputs.size === 0 || !allOutput) {
 		throw new Error(`No provider JSON artifacts found under ${v1Dir}.`);
 	}
 
-	const profilesDir = join(v1Dir, "profiles");
-	let profileFiles: string[] = [];
-	try {
-		profileFiles = await readdir(profilesDir);
-	} catch (error) {
-		if (!isEnoent(error)) throw error;
+	// Cross-file consistency: v1/<provider>.json set must match all.json.providers.
+	const allProviderNames = Object.keys(allOutput.providers).sort();
+	const fileProviderNames = [...providerOutputs.keys()].sort();
+	if (!isDeepStrictEqual(allProviderNames, fileProviderNames)) {
+		throw new Error(
+			`Cross-file mismatch: v1/ provider files [${fileProviderNames.join(", ")}] do not match all.json.providers [${allProviderNames.join(", ")}].`,
+		);
 	}
+	for (const [name, pOut] of providerOutputs) {
+		if (!isDeepStrictEqual(pOut, allOutput.providers[name])) {
+			throw new Error(
+				`Cross-file mismatch: v1/${name}.json does not match all.json.providers.${name}.`,
+			);
+		}
+	}
+
+	// Require v1/profiles/ directory with all 3 profile JSON files.
+	const profilesDir = join(v1Dir, "profiles");
+	const profileFiles = (await readdir(profilesDir)).filter((f) => f.endsWith(".json"));
+	const expectedProfiles = PROFILE_NAMES.map((name) => `${name}.json`).sort();
+	for (const expected of expectedProfiles) {
+		if (!profileFiles.includes(expected)) {
+			throw new Error(`Missing required profile artifact v1/profiles/${expected}.`);
+		}
+	}
+
 	for (const file of profileFiles.sort()) {
-		if (!file.endsWith(".json")) continue;
 		const json = await readJsonFile<unknown>(join(profilesDir, file));
 		assertValid(validateProfileOutput(json), `v1/profiles/${file}`);
+		const parsed = json as ProfileOutput;
+		const owner = providerOutputs.get(parsed.provider);
+		if (!owner) {
+			throw new Error(
+				`Cross-file mismatch: v1/profiles/${file} references missing provider "${parsed.provider}".`,
+			);
+		}
+		if (
+			parsed.generatedAt !== owner.generatedAt ||
+			parsed.source !== owner.source ||
+			!isDeepStrictEqual(parsed.models, owner.profiles[parsed.profile])
+		) {
+			throw new Error(
+				`Cross-file mismatch: v1/profiles/${file} does not match v1/${parsed.provider}.json.`,
+			);
+		}
+		const ownerById = new Map(owner.models.map((m) => [m.id, m]));
+		for (const entry of parsed.entries) {
+			if (!isDeepStrictEqual(entry, ownerById.get(entry.id))) {
+				throw new Error(
+					`Cross-file mismatch: v1/profiles/${file} entry "${entry.id}" differs from v1/${parsed.provider}.json.`,
+				);
+			}
+		}
 		checked += 1;
 	}
 
@@ -332,14 +460,13 @@ async function main(): Promise<void> {
 	const state = await loadState(config.dataDir);
 	const overrides = await loadOverrides(config.dataDir);
 	const trackedConsumers = await loadTrackedConsumers(config.dataDir);
-	const runNowIso = new Date().toISOString();
+	const runNowIso = config.asOfIso ?? new Date().toISOString();
 
 	if (command === "discover" || command === "run") {
 		const pendingHistory: Array<{
 			state: ProviderState;
 			newEvents: ChangeEvent[];
 		}> = [];
-		const nextStates: ProviderState[] = [];
 
 		for (const providerName of config.providers) {
 			const adapter = ADAPTERS[providerName];
@@ -354,7 +481,7 @@ async function main(): Promise<void> {
 			});
 
 			const previous = state.providers[providerName] ?? null;
-			const nowIso = new Date().toISOString();
+			const nowIso = config.asOfIso ?? new Date().toISOString();
 			const { state: nextProviderState, newEvents } = reconcileCatalog({
 				catalog,
 				previousState: previous,
@@ -363,7 +490,9 @@ async function main(): Promise<void> {
 				minCatalogRatio: config.minCatalogRatio,
 				minFreeRatio: config.minFreeRatio,
 				minFreeCount: config.minFreeCount,
+				minCumulativeFreeRatio: config.minCumulativeFreeRatio,
 				allowFreeCollapse: config.allowFreeCollapse,
+				unsafeDisableCatalogGuard: config.unsafeDisableCatalogGuard,
 				maxEvents: config.maxEvents,
 			});
 
@@ -408,7 +537,6 @@ async function main(): Promise<void> {
 			printConsumerDrift(driftReports);
 
 			state.providers[providerName] = nextProviderState;
-			nextStates.push(nextProviderState);
 			pendingHistory.push({ state: nextProviderState, newEvents });
 		}
 
@@ -417,25 +545,15 @@ async function main(): Promise<void> {
 			return;
 		}
 
-		// Save state FIRST, emit staged+validated public/, then append history snapshots.
-		await saveState(config.dataDir, state);
-		await emitAllArtifacts(
-			config.publicDir,
-			config.readmePath,
-			config.feedSiteUrl,
-			nextStates,
+		// Always emit ALL persisted providers so --providers=<subset> never deletes others.
+		await commitAllArtifacts({
 			config,
-			runNowIso,
-		);
-		for (const item of pendingHistory) {
-			const hp = await saveHistorySnapshot(
-				config.dataDir,
-				item.state,
-				item.newEvents,
-				config.historyRetentionDays,
-			);
-			console.log(`  - ${hp}`);
-		}
+			state,
+			saveStateFile: true,
+			providerStates: allPersistedStates(state),
+			pendingHistory,
+			nowIso: runNowIso,
+		});
 		return;
 	}
 
@@ -469,7 +587,7 @@ async function main(): Promise<void> {
 				apiKey,
 				timeoutMs: config.fetchTimeoutMs,
 			});
-			const nowIso = new Date().toISOString();
+			const nowIso = config.asOfIso ?? new Date().toISOString();
 			const { state: nextProviderState, newEvents } = reconcileCatalog({
 				catalog,
 				previousState: previous,
@@ -478,7 +596,9 @@ async function main(): Promise<void> {
 				minCatalogRatio: config.minCatalogRatio,
 				minFreeRatio: config.minFreeRatio,
 				minFreeCount: config.minFreeCount,
+				minCumulativeFreeRatio: config.minCumulativeFreeRatio,
 				allowFreeCollapse: config.allowFreeCollapse,
+				unsafeDisableCatalogGuard: config.unsafeDisableCatalogGuard,
 				maxEvents: config.maxEvents,
 			});
 			const catalogById = new Map(catalog.entries.map((entry) => [entry.id, entry]));
@@ -498,28 +618,14 @@ async function main(): Promise<void> {
 
 		if (!anyProbed) return;
 
-		const emitStates = config.providers
-			.map((name) => state.providers[name])
-			.filter((s): s is ProviderState => s !== undefined);
-
-		await saveState(config.dataDir, state);
-		await emitAllArtifacts(
-			config.publicDir,
-			config.readmePath,
-			config.feedSiteUrl,
-			emitStates,
+		await commitAllArtifacts({
 			config,
-			runNowIso,
-		);
-		for (const item of pendingHistory) {
-			const hp = await saveHistorySnapshot(
-				config.dataDir,
-				item.state,
-				item.newEvents,
-				config.historyRetentionDays,
-			);
-			console.log(`  - ${hp}`);
-		}
+			state,
+			saveStateFile: true,
+			providerStates: allPersistedStates(state),
+			pendingHistory,
+			nowIso: runNowIso,
+		});
 		return;
 	}
 
@@ -547,11 +653,13 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// command === "build": reclassify active models from overrides + current rules
-	// so stale privacy tiers/kinds/tags are never re-published unchanged.
+	// command === "build": reclassify ALL persisted active models using current
+	// rules + wall-clock staleness (or explicit --as-of for deterministic CI checks)
+	// so partial --providers never deletes other providers and stale profiles expire.
 	let totalReclassified = 0;
+	const persistedStates = allPersistedStates(state);
 	const rebuiltStates: ProviderState[] = [];
-	for (const providerState of configuredStates) {
+	for (const providerState of persistedStates) {
 		const { state: reclassified, changed } = reclassifyProviderState(
 			providerState,
 			overrides,
@@ -560,7 +668,7 @@ async function main(): Promise<void> {
 		reclassified.profiles = computeProfiles(reclassified, {
 			allowStealthInCoding: config.allowStealthInCoding,
 			allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
-			nowIso: reclassified.lastRunAt,
+			nowIso: runNowIso,
 		});
 		state.providers[reclassified.provider] = reclassified;
 		rebuiltStates.push(reclassified);
@@ -574,21 +682,14 @@ async function main(): Promise<void> {
 		console.log("Dry run enabled — no files written.");
 		return;
 	}
-	if (totalReclassified > 0) {
-		await saveState(config.dataDir, state);
-	}
-	let latestIso = rebuiltStates[0].lastRunAt;
-	for (const s of rebuiltStates) {
-		if (s.lastRunAt > latestIso) latestIso = s.lastRunAt;
-	}
-	await emitAllArtifacts(
-		config.publicDir,
-		config.readmePath,
-		config.feedSiteUrl,
-		rebuiltStates,
+	await commitAllArtifacts({
 		config,
-		latestIso,
-	);
+		state,
+		saveStateFile: totalReclassified > 0,
+		providerStates: rebuiltStates,
+		pendingHistory: [],
+		nowIso: runNowIso,
+	});
 }
 
 if (import.meta.main) {

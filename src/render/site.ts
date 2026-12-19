@@ -15,6 +15,13 @@ function safeJsonForScriptTag(value: unknown): string {
 export function renderStatusPage(data: AllProvidersOutput): string {
 	const embeddedJson = safeJsonForScriptTag(data);
 	const providerNames = Object.keys(data.providers).sort();
+	const providerLinks = providerNames
+		.map((p) => {
+			assertSafeProviderName(p);
+			const esc = escapeXml(p);
+			return `<a href="v1/${esc}.json">${esc}.json</a>`;
+		})
+		.join("\n\t\t\t\t");
 	const providerOptions = providerNames
 		.map((p) => {
 			assertSafeProviderName(p);
@@ -100,8 +107,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 			<div class="meta">
 				Updated <span id="updated-at"></span>
 				<a href="v1/all.json">all.json</a>
-				<a href="v1/kilo.json">kilo.json</a>
-				<a href="v1/openrouter.json">openrouter.json</a>
+				${providerLinks}
 				<a href="feed.xml">RSS</a>
 				<a href="badge.svg">Badge</a>
 			</div>
@@ -189,7 +195,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 		document.getElementById("kpi-revoked").textContent = DATA.summary.revokedCount;
 
 		const fmtTok = (n) => n == null ? "—" : n >= 1e6 ? (Number.isInteger(n/1e6) ? (n/1e6) + "M" : (n/1e6).toFixed(1) + "M") : Math.round(n/1e3) + "K";
-		const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+		const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 		const privacyClass = (p) => p === "standard" ? "b-ok" : p === "router" ? "b-info" : p === "stealth" ? "b-warn" : "b-danger";
 		const eventClass = (k) => k === "added" || k === "reinstated" ? "b-ok" : k === "flipped_paid" || k === "removed" ? "b-danger" : "b-warn";
 
@@ -245,13 +251,13 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 					+ "<td><code>" + esc(m.id) + "</code>" + (m.toolOnly ? ' <span class="badge b-warn">tool-only</span>' : "") + "</td>"
 					+ "<td>" + esc(m.kind) + "</td>"
 					+ '<td><span class="badge ' + privacyClass(m.privacyTier) + '">' + esc(m.privacyTier) + "</span></td>"
-					+ "<td>" + fmtTok(m.contextLength) + "</td>"
-					+ "<td>" + fmtTok(m.maxOutput) + "</td>"
+					+ "<td>" + esc(fmtTok(m.contextLength)) + "</td>"
+					+ "<td>" + esc(fmtTok(m.maxOutput)) + "</td>"
 					+ "<td>" + (m.advertised.tools ? "yes" : "no") + "</td>"
 					+ "<td>" + (m.advertised.vision ? "yes" : "no") + "</td>"
 					+ "<td>" + probeSummary(m.probes) + "</td>"
-					+ "<td>" + up + "</td>"
-					+ "<td>" + lat + "</td>"
+					+ "<td>" + esc(up) + "</td>"
+					+ "<td>" + esc(lat) + "</td>"
 					+ "<td>" + profBadges + "</td>"
 					+ "</tr>";
 			}).join("");

@@ -1,7 +1,14 @@
 import type { ProviderName } from "./adapters/types";
 
 export type ModelKind =
-	"chat" | "moderation" | "audio" | "image" | "embedding" | "video" | "router";
+	| "chat"
+	| "moderation"
+	| "audio"
+	| "image"
+	| "embedding"
+	| "video"
+	| "router"
+	| "unknown";
 
 export type PrivacyTier = "standard" | "router" | "stealth" | "logged-upstream";
 
@@ -124,6 +131,8 @@ export interface ProbeOutcome {
 	latencyMs?: number;
 	status?: number;
 	abortStatus?: number;
+	retryAfterMs?: number;
+	rateLimitScope?: "account" | "model";
 	abortedByGuard?: boolean;
 	error?: string;
 	score?: number;
@@ -192,6 +201,7 @@ export interface ClassifiedModel {
 
 export interface ActiveModelState extends ClassifiedModel {
 	status: "active";
+	description?: string;
 	firstSeenAt: string;
 	lastSeenAt: string;
 	probes?: ModelProbeSnapshot | null;
@@ -220,6 +230,8 @@ export interface ProviderState {
 	source: string;
 	lastRunAt: string;
 	lastCatalogCount: number;
+	peakCatalogCount?: number;
+	peakFreeCount?: number;
 	activeModels: Record<string, ActiveModelState>;
 	revoked: Record<string, RevokedEntry>;
 	profiles?: ProviderProfiles;

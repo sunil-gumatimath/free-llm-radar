@@ -1,6 +1,7 @@
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { isReservedId } from "./adapters/shared";
+import { validateServiceUrl } from "./config";
 import type {
 	HistorySnapshot,
 	OverridesFile,
@@ -8,6 +9,8 @@ import type {
 	RadarState,
 	TrackedConsumersFile,
 } from "./types";
+
+export const RADAR_MANIFEST_FILE = ".radar-manifest.json";
 
 const SAFE_PROVIDER_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const VALID_KINDS = new Set([
@@ -18,9 +21,20 @@ const VALID_KINDS = new Set([
 	"embedding",
 	"video",
 	"router",
+	"unknown",
 ]);
 const VALID_PRIVACY = new Set(["standard", "router", "stealth", "logged-upstream"]);
+const VALID_FREE_SOURCES = new Set(["isFree", "pricing"]);
 const VALID_REVOKED_REASONS = new Set(["flipped_paid", "removed_from_catalog"]);
+const VALID_EVENT_KINDS = new Set([
+	"added",
+	"removed",
+	"flipped_paid",
+	"reinstated",
+	"capability_changed",
+	"privacy_changed",
+]);
+const VALID_PROFILE_KEYS = ["coding-agent", "finance-json", "fast-chat"] as const;
 
 export function assertSafeProviderName(provider: string): void {
 	if (!SAFE_PROVIDER_PATTERN.test(provider) || isReservedId(provider)) {
@@ -68,30 +82,273 @@ export async function writeJsonAtomic(filePath: string, data: unknown): Promise<
 	await writeTextAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);
 }
 
+function isStringArray(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isFiniteNonNeg(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isSafeSourceString(source: string): boolean {
+	if (!source.trim()) return false;
+	if (/^https?:\/\//i.test(source)) {
+		try {
+			validateServiceUrl(source, "source");
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	// Reject dangerous URL schemes (javascript:, data:, file:, ftp:, etc.)
+	if (/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^fixture:\/\//i.test(source)) {
+		return false;
+	}
+	return true;
+}
+
+function isSafeRelativeManifestPath(relPath: string): boolean {
+	if (!relPath || relPath.includes("\0") || relPath.includes("\\")) return false;
+	if (relPath.startsWith("/") || /^[a-zA-Z]:/.test(relPath)) return false;
+	const parts = relPath.split("/");
+	return parts.every((part) => part.length > 0 && part !== "." && part !== "..");
+}
+
+async function listRelativeFiles(rootDir: string, prefix = ""): Promise<string[]> {
+	let entries: import("node:fs").Dirent[];
+	try {
+		entries = await readdir(rootDir, { withFileTypes: true });
+	} catch (error) {
+		if (isEnoent(error)) return [];
+		throw error;
+	}
+	const out: string[] = [];
+	for (const entry of entries) {
+		const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+		if (entry.isDirectory()) {
+			out.push(...(await listRelativeFiles(join(rootDir, entry.name), rel)));
+		} else if (entry.isFile()) {
+			out.push(rel);
+		}
+	}
+	return out.sort();
+}
+
+function isLegacyGeneratedPath(relPath: string): boolean {
+	if (relPath === "feed.xml" || relPath === "index.html" || relPath === "badge.json") {
+		return true;
+	}
+	if (relPath === "badge.svg" || /^badge-[a-z0-9][a-z0-9_-]{0,31}\.svg$/.test(relPath)) {
+		return true;
+	}
+	if (/^v1\/[a-z0-9][a-z0-9_-]{0,31}\.json$/.test(relPath)) return true;
+	if (/^v1\/profiles\/(coding-agent|finance-json|fast-chat)\.json$/.test(relPath)) {
+		return true;
+	}
+	return false;
+}
+
+async function pruneEmptySubdirs(rootDir: string, dir = rootDir): Promise<void> {
+	let entries: import("node:fs").Dirent[];
+	try {
+		entries = await readdir(dir, { withFileTypes: true });
+	} catch (error) {
+		if (isEnoent(error)) return;
+		throw error;
+	}
+	for (const entry of entries) {
+		if (entry.isDirectory()) {
+			await pruneEmptySubdirs(rootDir, join(dir, entry.name));
+		}
+	}
+	if (dir !== rootDir) {
+		const remaining = await readdir(dir).catch(() => ["keep"]);
+		if (remaining.length === 0) {
+			await rm(dir, { recursive: true, force: true }).catch(() => {});
+		}
+	}
+}
+
+export interface PublicCommitHandle {
+	generatedFiles: string[];
+	rollback(): Promise<void>;
+	finalize(): Promise<void>;
+}
+
+/**
+ * Crash-safe, manifest-preserving publish into `targetDir`:
+ * - Never renames or deletes `targetDir` itself.
+ * - Never touches non-generated user files (e.g. `CNAME`, `.nojekyll`).
+ * - Atomically replaces each generated file via temp-file + `rename()`.
+ * - Prunes orphaned previously-generated files only after new files succeed,
+ *   writing `.radar-manifest.json` last.
+ * - Returns `rollback()` / `finalize()` so multi-target commits can roll back.
+ */
+export async function commitPublicDirectory(
+	stageDir: string,
+	targetDir: string,
+): Promise<PublicCommitHandle> {
+	const newFiles = (await listRelativeFiles(stageDir)).filter(
+		(f) => f !== RADAR_MANIFEST_FILE,
+	);
+	for (const rel of newFiles) {
+		if (!isSafeRelativeManifestPath(rel)) {
+			throw new Error(`Unsafe generated relative path "${rel}".`);
+		}
+	}
+	const newFileSet = new Set(newFiles);
+
+	const manifestPath = join(targetDir, RADAR_MANIFEST_FILE);
+	const rawManifest = await readJsonFile<unknown>(manifestPath);
+	let oldFiles: string[];
+	if (rawManifest !== null) {
+		if (
+			!isRecord(rawManifest) ||
+			rawManifest.schemaVersion !== 1 ||
+			!isStringArray(rawManifest.files)
+		) {
+			throw new Error(`Invalid ${RADAR_MANIFEST_FILE} in ${targetDir}.`);
+		}
+		for (const rel of rawManifest.files) {
+			if (!isSafeRelativeManifestPath(rel)) {
+				throw new Error(`Unsafe path "${rel}" in ${RADAR_MANIFEST_FILE}.`);
+			}
+		}
+		oldFiles = rawManifest.files;
+	} else {
+		oldFiles = (await listRelativeFiles(targetDir)).filter(isLegacyGeneratedPath);
+	}
+
+	const orphans = oldFiles.filter((f) => !newFileSet.has(f));
+	const allAffected = [...new Set([...newFiles, ...orphans, RADAR_MANIFEST_FILE])];
+
+	const backups = new Map<string, Uint8Array | null>();
+	for (const rel of allAffected) {
+		const file = Bun.file(join(targetDir, rel));
+		if (await file.exists()) {
+			backups.set(rel, new Uint8Array(await file.arrayBuffer()));
+		} else {
+			backups.set(rel, null);
+		}
+	}
+
+	const rollback = async (): Promise<void> => {
+		for (const [rel, prevBytes] of backups) {
+			const dest = join(targetDir, rel);
+			if (prevBytes === null) {
+				await unlink(dest).catch(() => {});
+			} else {
+				await mkdir(dirname(dest), { recursive: true });
+				const tmp = `${dest}.rollback-${process.pid}-${Date.now()}`;
+				await Bun.write(tmp, prevBytes);
+				await rename(tmp, dest);
+			}
+		}
+		await pruneEmptySubdirs(targetDir);
+	};
+
+	const finalize = async (): Promise<void> => {
+		backups.clear();
+		await rm(stageDir, { recursive: true, force: true }).catch(() => {});
+	};
+
+	await mkdir(targetDir, { recursive: true });
+	try {
+		for (const rel of newFiles) {
+			const bytes = new Uint8Array(await Bun.file(join(stageDir, rel)).arrayBuffer());
+			const dest = join(targetDir, rel);
+			await mkdir(dirname(dest), { recursive: true });
+			const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`;
+			await Bun.write(tmp, bytes);
+			await rename(tmp, dest);
+		}
+		for (const rel of orphans) {
+			await unlink(join(targetDir, rel)).catch((error) => {
+				if (!isEnoent(error)) throw error;
+			});
+		}
+		await pruneEmptySubdirs(targetDir);
+		await writeJsonAtomic(manifestPath, {
+			schemaVersion: 1,
+			files: newFiles,
+		});
+	} catch (error) {
+		await rollback().catch(() => {});
+		throw error;
+	}
+
+	return { generatedFiles: newFiles, rollback, finalize };
+}
+
 export async function replaceDirectoryAtomic(
 	stageDir: string,
 	targetDir: string,
 ): Promise<void> {
-	const backupDir = `${targetDir}.bak-${process.pid}-${Date.now()}`;
-	let hadExisting = false;
-	try {
-		await rename(targetDir, backupDir);
-		hadExisting = true;
-	} catch (error) {
-		if (!isEnoent(error)) throw error;
-	}
+	const handle = await commitPublicDirectory(stageDir, targetDir);
+	await handle.finalize();
+}
 
-	try {
-		await rename(stageDir, targetDir);
-	} catch (error) {
-		if (hadExisting) {
-			await rename(backupDir, targetDir).catch(() => {});
+function validateProbeOutcomeState(value: unknown, label: string): void {
+	if (!isRecord(value) || typeof value.ok !== "boolean") {
+		throw new Error(`Invalid state.json: ${label} must be an object with boolean ok.`);
+	}
+	if (value.latencyMs !== undefined && !isFiniteNonNeg(value.latencyMs)) {
+		throw new Error(`Invalid state.json: ${label}.latencyMs must be non-negative.`);
+	}
+	if (
+		value.score !== undefined &&
+		(typeof value.score !== "number" ||
+			!Number.isFinite(value.score) ||
+			value.score < 0 ||
+			value.score > 1)
+	) {
+		throw new Error(`Invalid state.json: ${label}.score must be in [0, 1].`);
+	}
+}
+
+function validateHealthState(value: unknown, label: string): void {
+	if (!isRecord(value)) {
+		throw new Error(`Invalid state.json: ${label} must be an object.`);
+	}
+	if (!Array.isArray(value.samples)) {
+		throw new Error(`Invalid state.json: ${label}.samples must be an array.`);
+	}
+	for (let i = 0; i < value.samples.length; i++) {
+		const s = value.samples[i];
+		if (!isRecord(s) || !isIsoString(s.at) || typeof s.ok !== "boolean") {
+			throw new Error(`Invalid state.json: ${label}.samples[${i}] is malformed.`);
 		}
-		throw error;
 	}
-
-	if (hadExisting) {
-		await rm(backupDir, { recursive: true, force: true }).catch(() => {});
+	if (!isFiniteNonNeg(value.consecutiveFailures)) {
+		throw new Error(`Invalid state.json: ${label}.consecutiveFailures is invalid.`);
+	}
+	if (
+		value.successRate7d !== null &&
+		value.successRate7d !== undefined &&
+		(typeof value.successRate7d !== "number" ||
+			!Number.isFinite(value.successRate7d) ||
+			value.successRate7d < 0 ||
+			value.successRate7d > 1)
+	) {
+		throw new Error(`Invalid state.json: ${label}.successRate7d must be in [0, 1].`);
+	}
+	if (
+		value.rateLimitHits7d !== null &&
+		value.rateLimitHits7d !== undefined &&
+		!isFiniteNonNeg(value.rateLimitHits7d)
+	) {
+		throw new Error(`Invalid state.json: ${label}.rateLimitHits7d is invalid.`);
+	}
+	const p50 = value.latencyP50Ms;
+	const p95 = value.latencyP95Ms;
+	if (p50 !== null && p50 !== undefined && !isFiniteNonNeg(p50)) {
+		throw new Error(`Invalid state.json: ${label}.latencyP50Ms is invalid.`);
+	}
+	if (p95 !== null && p95 !== undefined && !isFiniteNonNeg(p95)) {
+		throw new Error(`Invalid state.json: ${label}.latencyP95Ms is invalid.`);
+	}
+	if (typeof p50 === "number" && typeof p95 === "number" && p95 < p50) {
+		throw new Error(`Invalid state.json: ${label}.latencyP95Ms must be >= latencyP50Ms.`);
 	}
 }
 
@@ -111,21 +368,38 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 				`Invalid state.json: providers.${name}.provider mismatch ("${String(providerState.provider)}").`,
 			);
 		}
-		if (typeof providerState.source !== "string" || !providerState.source.trim()) {
-			throw new Error(`Invalid state.json: providers.${name}.source must be a string.`);
+		if (
+			typeof providerState.source !== "string" ||
+			!isSafeSourceString(providerState.source)
+		) {
+			throw new Error(
+				`Invalid state.json: providers.${name}.source must be a safe URL or identifier.`,
+			);
 		}
 		if (!isIsoString(providerState.lastRunAt)) {
 			throw new Error(
 				`Invalid state.json: providers.${name}.lastRunAt must be an ISO date.`,
 			);
 		}
-		if (
-			typeof providerState.lastCatalogCount !== "number" ||
-			!Number.isFinite(providerState.lastCatalogCount) ||
-			providerState.lastCatalogCount < 0
-		) {
+		if (!isFiniteNonNeg(providerState.lastCatalogCount)) {
 			throw new Error(
 				`Invalid state.json: providers.${name}.lastCatalogCount must be a non-negative number.`,
+			);
+		}
+		if (
+			providerState.peakCatalogCount !== undefined &&
+			!isFiniteNonNeg(providerState.peakCatalogCount)
+		) {
+			throw new Error(
+				`Invalid state.json: providers.${name}.peakCatalogCount must be a non-negative number.`,
+			);
+		}
+		if (
+			providerState.peakFreeCount !== undefined &&
+			!isFiniteNonNeg(providerState.peakFreeCount)
+		) {
+			throw new Error(
+				`Invalid state.json: providers.${name}.peakFreeCount must be a non-negative number.`,
 			);
 		}
 		if (!isRecord(providerState.activeModels)) {
@@ -134,47 +408,161 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 			);
 		}
 		for (const [id, model] of Object.entries(providerState.activeModels)) {
+			const mLabel = `providers.${name}.activeModels["${id}"]`;
 			if (isReservedId(id) || !isRecord(model) || model.id !== id) {
-				throw new Error(
-					`Invalid state.json: providers.${name}.activeModels["${id}"] is malformed.`,
-				);
+				throw new Error(`Invalid state.json: ${mLabel} is malformed.`);
+			}
+			if (
+				typeof model.qualifiedId !== "string" ||
+				model.qualifiedId !== `${name}/${id}`
+			) {
+				throw new Error(`Invalid state.json: ${mLabel}.qualifiedId is invalid.`);
 			}
 			if (typeof model.kind !== "string" || !VALID_KINDS.has(model.kind)) {
-				throw new Error(
-					`Invalid state.json: providers.${name}.activeModels["${id}"].kind is invalid.`,
-				);
+				throw new Error(`Invalid state.json: ${mLabel}.kind is invalid.`);
 			}
 			if (
 				typeof model.privacyTier !== "string" ||
 				!VALID_PRIVACY.has(model.privacyTier)
 			) {
-				throw new Error(
-					`Invalid state.json: providers.${name}.activeModels["${id}"].privacyTier is invalid.`,
-				);
+				throw new Error(`Invalid state.json: ${mLabel}.privacyTier is invalid.`);
 			}
 			if (typeof model.free !== "boolean") {
+				throw new Error(`Invalid state.json: ${mLabel}.free must be boolean.`);
+			}
+			if (
+				typeof model.freeSource !== "string" ||
+				!VALID_FREE_SOURCES.has(model.freeSource)
+			) {
+				throw new Error(`Invalid state.json: ${mLabel}.freeSource is invalid.`);
+			}
+			if (typeof model.toolOnly !== "boolean") {
+				throw new Error(`Invalid state.json: ${mLabel}.toolOnly must be boolean.`);
+			}
+			if (model.description !== undefined && typeof model.description !== "string") {
+				throw new Error(`Invalid state.json: ${mLabel}.description must be string.`);
+			}
+			if (
+				model.contextLength !== undefined &&
+				(!isFiniteNonNeg(model.contextLength) || model.contextLength <= 0)
+			) {
+				throw new Error(`Invalid state.json: ${mLabel}.contextLength is invalid.`);
+			}
+			if (
+				model.maxOutput !== undefined &&
+				(!isFiniteNonNeg(model.maxOutput) || model.maxOutput <= 0)
+			) {
+				throw new Error(`Invalid state.json: ${mLabel}.maxOutput is invalid.`);
+			}
+			if (!isIsoString(model.firstSeenAt) || !isIsoString(model.lastSeenAt)) {
 				throw new Error(
-					`Invalid state.json: providers.${name}.activeModels["${id}"].free must be boolean.`,
+					`Invalid state.json: ${mLabel}.firstSeenAt/lastSeenAt must be ISO dates.`,
 				);
+			}
+			if (!isStringArray(model.tags)) {
+				throw new Error(`Invalid state.json: ${mLabel}.tags must be string[].`);
+			}
+			if (!isRecord(model.advertised)) {
+				throw new Error(`Invalid state.json: ${mLabel}.advertised must be an object.`);
+			}
+			if (
+				typeof model.advertised.tools !== "boolean" ||
+				typeof model.advertised.vision !== "boolean" ||
+				!isStringArray(model.advertised.inputModalities) ||
+				!isStringArray(model.advertised.outputModalities) ||
+				!isStringArray(model.advertised.supportedParameters)
+			) {
+				throw new Error(`Invalid state.json: ${mLabel}.advertised is malformed.`);
+			}
+			if (
+				model.advertised.mayTrainOnYourPrompts !== undefined &&
+				typeof model.advertised.mayTrainOnYourPrompts !== "boolean"
+			) {
+				throw new Error(
+					`Invalid state.json: ${mLabel}.advertised.mayTrainOnYourPrompts must be boolean.`,
+				);
+			}
+			if (model.probes !== undefined && model.probes !== null) {
+				if (!isRecord(model.probes) || !isIsoString(model.probes.lastProbedAt)) {
+					throw new Error(`Invalid state.json: ${mLabel}.probes is malformed.`);
+				}
+				for (const key of [
+					"chatText",
+					"toolCall",
+					"reasoningDisableable",
+					"jsonExtraction",
+					"financeMath",
+				]) {
+					validateProbeOutcomeState(model.probes[key], `${mLabel}.probes.${key}`);
+				}
+				if (model.probes.vision !== undefined) {
+					validateProbeOutcomeState(model.probes.vision, `${mLabel}.probes.vision`);
+				}
+			}
+			if (model.health !== undefined) {
+				validateHealthState(model.health, `${mLabel}.health`);
 			}
 		}
 		if (!isRecord(providerState.revoked)) {
 			throw new Error(`Invalid state.json: providers.${name}.revoked must be an object.`);
 		}
 		for (const [id, entry] of Object.entries(providerState.revoked)) {
+			const rLabel = `providers.${name}.revoked["${id}"]`;
 			if (isReservedId(id) || !isRecord(entry) || entry.id !== id) {
-				throw new Error(
-					`Invalid state.json: providers.${name}.revoked["${id}"] is malformed.`,
-				);
+				throw new Error(`Invalid state.json: ${rLabel} is malformed.`);
+			}
+			if (
+				typeof entry.qualifiedId !== "string" ||
+				entry.qualifiedId !== `${name}/${id}`
+			) {
+				throw new Error(`Invalid state.json: ${rLabel}.qualifiedId is invalid.`);
 			}
 			if (typeof entry.reason !== "string" || !VALID_REVOKED_REASONS.has(entry.reason)) {
+				throw new Error(`Invalid state.json: ${rLabel}.reason is invalid.`);
+			}
+			if (!isIsoString(entry.detectedAt)) {
+				throw new Error(`Invalid state.json: ${rLabel}.detectedAt must be an ISO date.`);
+			}
+			if (typeof entry.looksFreeBySuffix !== "boolean") {
 				throw new Error(
-					`Invalid state.json: providers.${name}.revoked["${id}"].reason is invalid.`,
+					`Invalid state.json: ${rLabel}.looksFreeBySuffix must be boolean.`,
 				);
+			}
+		}
+		if (providerState.profiles !== undefined) {
+			if (!isRecord(providerState.profiles)) {
+				throw new Error(
+					`Invalid state.json: providers.${name}.profiles must be an object.`,
+				);
+			}
+			for (const pk of VALID_PROFILE_KEYS) {
+				if (!isStringArray(providerState.profiles[pk])) {
+					throw new Error(
+						`Invalid state.json: providers.${name}.profiles.${pk} must be string[].`,
+					);
+				}
 			}
 		}
 		if (!Array.isArray(providerState.events)) {
 			throw new Error(`Invalid state.json: providers.${name}.events must be an array.`);
+		}
+		for (let i = 0; i < providerState.events.length; i++) {
+			const ev = providerState.events[i];
+			if (
+				!isRecord(ev) ||
+				typeof ev.id !== "string" ||
+				typeof ev.kind !== "string" ||
+				!VALID_EVENT_KINDS.has(ev.kind) ||
+				typeof ev.provider !== "string" ||
+				typeof ev.modelId !== "string" ||
+				typeof ev.qualifiedId !== "string" ||
+				!isIsoString(ev.detectedAt) ||
+				typeof ev.summary !== "string"
+			) {
+				throw new Error(
+					`Invalid state.json: providers.${name}.events[${i}] is malformed.`,
+				);
+			}
 		}
 	}
 	return raw as unknown as RadarState;

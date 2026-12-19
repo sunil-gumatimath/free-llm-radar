@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    "badge-kilo.svg",
+    "badge-openrouter.svg",
+    "badge.json",
+    "badge.svg",
+    "feed.xml",
+    "index.html",
+    "v1/all.json",
+    "v1/kilo.json",
+    "v1/openrouter.json",
+    "v1/profiles/coding-agent.json",
+    "v1/profiles/fast-chat.json",
+    "v1/profiles/finance-json.json"
+  ]
+}

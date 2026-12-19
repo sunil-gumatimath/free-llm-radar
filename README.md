@@ -6,7 +6,7 @@
 
 Zero-runtime-dependency tracker, live probe runner, and catalog drift monitor for free LLM endpoints across **Kilo Gateway** and **OpenRouter**.
 
-Built to keep downstream apps (`claude-code-proxy` and `ai-personal-finance-tracker`) from drifting out of sync as free models rotate, get retired, fail capability checks, or flip paid while keeping `:free` / `-free` suffixes.
+Built to keep downstream apps from drifting out of sync as free models rotate, get retired, fail capability checks, or flip paid while keeping `:free` / `-free` suffixes.
 
 - **Status page (GitHub Pages):** `https://sunil-gumatimath.github.io/free-llm-radar/`
 - **Aggregated feed:** `public/v1/all.json` (plus `public/v1/kilo.json`, `public/v1/openrouter.json`, and `public/v1/profiles/*.json`)
@@ -37,7 +37,7 @@ All 4 phases of [PLAN.md](./PLAN.md) are implemented:
 | --- | --- | --- |
 | 1 | Kilo discovery, classification, `revoked` tombstones, `v1/kilo.json`, `feed.xml`, README table, tests | Done |
 | 2 | Cost gate, 5 live probes, 7-day health metrics, flap-resistant profiles, `radar.yml` cron + Pages deploy | Done |
-| 3 | Consumer hooks in `claude-code-proxy` (`--radar-url` + weekly draft-PR workflow) and `ai-personal-finance-tracker` (`models:check`) | Done |
+| 3 | Consumer drift integration (radar feed URL checks, profile checks, and scheduled drift PR workflows) | Done |
 | 4 | OpenRouter adapter, `v1/all.json`, filterable `public/index.html`, zero-dep schema validator, SVG/JSON badges | Done |
 
 ## Commands
@@ -50,7 +50,7 @@ bun run radar:run        # Discovery + bounded probes (skips healthy models prob
 bun run radar:diff       # Print latest changelog, profiles & consumer drift (offline)
 bun run radar:build      # Re-render public/ artifacts & README table (offline)
 bun run radar:validate   # Validate published JSON schemas under public/v1/
-bun run check            # Format check, lint, typecheck, and offline unit tests (56 tests)
+bun run check            # Format check, lint, typecheck, and offline tests
 ```
 
 ### Environment Variables & Flags
@@ -72,16 +72,8 @@ bun run check            # Format check, lint, typecheck, and offline unit tests
 
 ## Consumer Integration
 
-- **`claude-code-proxy`:**
-  ```bash
-  bun run scripts/check-catalog.ts -- --radar-url=https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json
-  ```
-  Falls back to live Kilo `/models` if the radar feed is unreachable. Also wired into `.github/workflows/catalog-drift.yml` (weekly Monday cron opening a draft PR on drift).
-- **`ai-personal-finance-tracker`:**
-  ```bash
-  bun run models:check
-  ```
-  Verifies `src/lib/ai-models.ts` ↔ `api/_services/_ai_kilocode.ts` sync and flags revoked, missing, failing, or outperformed models against `v1/profiles/finance-json.json` + `v1/kilo.json`.
+- **Coding-agent consumers:** consume `https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json` (falling back to live `/models` if unreachable) and validate active IDs against `revoked` tombstones and capability fields.
+- **Strict JSON / finance consumers:** consume `v1/profiles/finance-json.json` alongside `v1/kilo.json` to flag revoked, missing, non-standard-privacy, or failing models.
 
 ## GitHub Actions & Pages Setup
 
@@ -142,7 +134,7 @@ Last discovered: **2026-12-19T13:09:57.941Z** | Catalog total: **477** | Free ac
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
-| `openrouter/free` | router | router | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
+| `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
 | `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `scaledown/toolcall-fast:free` | chat | logged-upstream | 100K | 90K | — | — | — | — | — | — | — | tool-only; may train on prompts; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |

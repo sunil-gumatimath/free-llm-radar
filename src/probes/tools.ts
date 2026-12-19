@@ -43,7 +43,11 @@ export async function probeToolCall(
 		return {
 			ok: false,
 			status: first.status,
-			abortStatus: ACCOUNT_ABORT_STATUSES.has(first.status) ? first.status : undefined,
+			abortStatus:
+				first.abortStatus ??
+				(first.status === 401 || first.status === 402 ? first.status : undefined),
+			...(first.retryAfterMs !== undefined ? { retryAfterMs: first.retryAfterMs } : {}),
+			...(first.rateLimitScope ? { rateLimitScope: first.rateLimitScope } : {}),
 			abortedByGuard: first.abortedByGuard,
 			latencyMs: first.latencyMs,
 			error: first.error,
@@ -107,11 +111,19 @@ export async function probeToolCall(
 		temperature: 0,
 	});
 
-	if (second.abortedByGuard || ACCOUNT_ABORT_STATUSES.has(second.status)) {
+	if (
+		second.abortedByGuard ||
+		second.abortStatus !== undefined ||
+		ACCOUNT_ABORT_STATUSES.has(second.status)
+	) {
 		return {
 			ok: false,
 			status: second.status,
-			abortStatus: ACCOUNT_ABORT_STATUSES.has(second.status) ? second.status : undefined,
+			abortStatus:
+				second.abortStatus ??
+				(second.status === 401 || second.status === 402 ? second.status : undefined),
+			...(second.retryAfterMs !== undefined ? { retryAfterMs: second.retryAfterMs } : {}),
+			...(second.rateLimitScope ? { rateLimitScope: second.rateLimitScope } : {}),
 			abortedByGuard: second.abortedByGuard,
 			latencyMs: first.latencyMs,
 			error: second.error ?? `Tool round-trip aborted (HTTP ${second.status}).`,

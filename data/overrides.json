@@ -18,9 +18,13 @@
 			"privacyTier": "logged-upstream",
 			"notes": "Auto-rotates free models; upstream warns prompts may be logged and used for training."
 		},
-		"openrouter/free": {
+		"openrouter/openrouter/free": {
 			"kind": "router",
 			"privacyTier": "router",
+			"notes": "Routes to an unpredictable free OpenRouter model per request."
+		},
+		"kilo/openrouter/free": {
+			"kind": "router",
 			"notes": "Routes to an unpredictable free OpenRouter model per request."
 		},
 		"stealth/glyph-cluster": {

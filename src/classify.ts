@@ -8,9 +8,17 @@ import type {
 
 const MODERATION_PATTERN = /content[-_ ]?safety|safeguard|llama-guard|moderation/i;
 const AUDIO_PATTERN = /\blyria\b|\btts\b|\bwhisper\b|text-to-speech/i;
-const EMBEDDING_PATTERN = /\bembed(?:ding|dings)?\b|\brerank(?:er)?\b/i;
-const VIDEO_PATTERN = /\bvideo[-_ ]?gen\b|\btext[-_ ]?to[-_ ]?video\b|\bsora\b|\bveo\b/i;
-const ROUTER_ID_PATTERN = /(?:^|\/)(?:auto|smart-router|router)(?::|-|$)|-router(?::|$)/i;
+const EMBEDDING_PATTERN = /embed(?:ding|dings)?|rerank(?:er)?/i;
+const VIDEO_PATTERN =
+	/video[-_ ]?gen|text[-_ ]?to[-_ ]?video|image[-_ ]?to[-_ ]?video|img2vid|\b(?:sora|veo\d*|kling|wan\d|t2v|i2v)\b/i;
+const ROUTER_ID_PATTERN = /(?:^|\/|[-_])(?:auto|router)(?::|-|_|$)/i;
+
+export const PRIVACY_STRICTNESS: Readonly<Record<PrivacyTier, number>> = {
+	standard: 0,
+	router: 1,
+	"logged-upstream": 2,
+	stealth: 3,
+};
 const TOOL_ONLY_DESCRIPTION_PATTERN =
 	/never generates text|only returns? the tool|constrained to the tools|constrained decoding model/i;
 const LOGGED_UPSTREAM_PATTERN =
@@ -26,6 +34,24 @@ export function stripFreeSuffix(id: string): string {
 	return id.replace(/(:free|-free)$/i, "");
 }
 
+/**
+ * Look up an override, preferring the provider-qualified key
+ * (`"${provider}/${id}"`) over bare `id` so per-provider overrides never leak
+ * across providers.
+ */
+export function resolveOverride(
+	entry: Pick<NormalizedCatalogEntry, "id" | "qualifiedId">,
+	overrides: Readonly<Record<string, ModelOverride>>,
+): ModelOverride | undefined {
+	if (Object.hasOwn(overrides, entry.qualifiedId)) {
+		return overrides[entry.qualifiedId];
+	}
+	if (Object.hasOwn(overrides, entry.id)) {
+		return overrides[entry.id];
+	}
+	return undefined;
+}
+
 export function classifyKind(
 	entry: NormalizedCatalogEntry,
 	override?: ModelOverride,
@@ -33,7 +59,7 @@ export function classifyKind(
 	if (override?.kind) return override.kind;
 
 	const idLower = entry.id.toLowerCase();
-	const outMods = entry.advertised.outputModalities;
+	const outMods = entry.advertised.outputModalities.map((m) => m.trim().toLowerCase());
 	const tokenizer = entry.advertised.tokenizer?.toLowerCase();
 
 	if (
@@ -51,30 +77,31 @@ export function classifyKind(
 		return "moderation";
 	}
 
+	// Any non-text output modality classifies away from chat (even mixed modalities).
 	if (
 		EMBEDDING_PATTERN.test(entry.id) ||
-		(outMods.length > 0 && outMods.every((m) => m === "embeddings" || m === "embedding"))
+		outMods.some((m) => m === "embedding" || m === "embeddings" || m === "vector")
 	) {
 		return "embedding";
 	}
 
-	if (
-		VIDEO_PATTERN.test(entry.id) ||
-		(outMods.length > 0 && outMods.every((m) => m === "video"))
-	) {
+	if (VIDEO_PATTERN.test(entry.id) || outMods.some((m) => m === "video")) {
 		return "video";
 	}
 
 	if (
 		AUDIO_PATTERN.test(entry.id) ||
-		(outMods.includes("audio") && outMods.length > 0 && !outMods.includes("text")) ||
-		(outMods.includes("audio") && /\bmusic\b|\bclip\b|\baudio\b/i.test(entry.id))
+		outMods.some((m) => m === "audio" || m === "speech" || m === "music")
 	) {
 		return "audio";
 	}
 
-	if (outMods.length > 0 && outMods.every((m) => m === "image")) {
+	if (outMods.some((m) => m === "image")) {
 		return "image";
+	}
+
+	if (outMods.some((m) => m !== "text")) {
+		return "unknown";
 	}
 
 	return "chat";
@@ -85,17 +112,28 @@ export function classifyPrivacyTier(
 	kind: ModelKind,
 	override?: ModelOverride,
 ): PrivacyTier {
-	if (override?.privacyTier) return override.privacyTier;
-
 	const idLower = entry.id.toLowerCase();
 	const description = entry.description ?? "";
+	const trainsOnPrompts = entry.advertised.mayTrainOnYourPrompts === true;
+
+	if (override?.privacyTier) {
+		// Never allow an override to mask explicit training disclosure as
+		// "standard" or "router".
+		if (
+			trainsOnPrompts &&
+			(override.privacyTier === "standard" || override.privacyTier === "router")
+		) {
+			return "logged-upstream";
+		}
+		return override.privacyTier;
+	}
 
 	if (idLower.startsWith("stealth/") || STEALTH_DESCRIPTION_PATTERN.test(description)) {
 		return "stealth";
 	}
 
 	if (
-		entry.advertised.mayTrainOnYourPrompts === true ||
+		trainsOnPrompts ||
 		idLower.startsWith("kilo-auto/") ||
 		LOGGED_UPSTREAM_PATTERN.test(description)
 	) {
@@ -131,8 +169,8 @@ export function detectToolOnly(
 	return hasTools && params.size > 0 && !hasTextGenerationControls;
 }
 
-function deriveTags(
-	entry: NormalizedCatalogEntry,
+export function deriveTags(
+	entry: Pick<ClassifiedModel, "advertised">,
 	kind: ModelKind,
 	privacyTier: PrivacyTier,
 	toolOnly: boolean,
@@ -155,7 +193,7 @@ export function classifyModel(
 	entry: NormalizedCatalogEntry,
 	overrides: Readonly<Record<string, ModelOverride>> = {},
 ): ClassifiedModel {
-	const override = overrides[entry.id];
+	const override = resolveOverride(entry, overrides);
 	const kind = classifyKind(entry, override);
 	const privacyTier = classifyPrivacyTier(entry, kind, override);
 	const toolOnly = detectToolOnly(entry, override);

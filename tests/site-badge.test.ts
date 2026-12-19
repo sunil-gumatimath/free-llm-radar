@@ -79,6 +79,12 @@ describe("multi-provider site & badges", () => {
 		// Raw closing script tag from model name must be escaped inside embedded JSON.
 		expect(html).not.toContain("INTELLECT-4 </script>");
 		expect(html).toContain("INTELLECT-4 \\u003c/script\\u003e");
+		// Dynamic provider links + escaped latency/uptime/context values in innerHTML.
+		expect(html).toContain('<a href="v1/kilo.json">kilo.json</a>');
+		expect(html).toContain('<a href="v1/openrouter.json">openrouter.json</a>');
+		expect(html).toContain("esc(lat)");
+		expect(html).toContain("esc(up)");
+		expect(html).toContain("esc(fmtTok(m.contextLength))");
 	});
 
 	test("strips invalid XML control chars, uses uniqueFreeCount, and escapes README backticks", () => {

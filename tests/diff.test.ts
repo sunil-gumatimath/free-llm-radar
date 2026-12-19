@@ -199,7 +199,7 @@ describe("diff & reconcile", () => {
 				overrides: EMPTY_OVERRIDES,
 				nowIso: "2026-12-19T00:00:00.000Z",
 			}),
-		).toThrow(/free model count collapsed/i);
+		).toThrow(/free model count.*below (absolute )?floor/i);
 
 		const allowed = reconcileCatalog({
 			catalog: wiped,
@@ -221,6 +221,12 @@ describe("diff & reconcile", () => {
 				{ ...baseFree, id: "__proto__", qualifiedId: "kilo/__proto__" },
 				{
 					...baseFree,
+					id: "vendor/legit:free",
+					qualifiedId: "kilo/vendor/legit:free",
+					free: true,
+				},
+				{
+					...baseFree,
 					id: "dup/model:free",
 					qualifiedId: "kilo/dup/model:free",
 					free: true,
@@ -239,7 +245,7 @@ describe("diff & reconcile", () => {
 			overrides: EMPTY_OVERRIDES,
 			nowIso: "2026-12-19T00:00:00.000Z",
 		});
-		expect(Object.keys(state.activeModels)).toEqual([]);
+		expect(Object.keys(state.activeModels)).toEqual(["vendor/legit:free"]);
 		expect(Object.hasOwn(state.revoked, "dup/model:free")).toBe(true);
 		expect(Object.hasOwn(state.activeModels, "constructor")).toBe(false);
 		expect(Object.hasOwn(state.activeModels, "__proto__")).toBe(false);
@@ -261,5 +267,207 @@ describe("diff & reconcile", () => {
 		);
 		expect(changed).toBe(1);
 		expect(reclassified.activeModels[id].privacyTier).toBe("logged-upstream");
+	});
+
+	test("persists description and never downgrades privacyTier or toolOnly on reclassify", () => {
+		const catalog = normalizeKiloCatalog(
+			{
+				data: [
+					{
+						id: "vendor/desc-logged:free",
+						isFree: true,
+						description: "Prompts may be logged by the upstream provider.",
+						pricing: { prompt: "0", completion: "0" },
+					},
+					{
+						id: "vendor/desc-tool:free",
+						isFree: true,
+						description: "Constrained decoding model — never generates text.",
+						pricing: { prompt: "0", completion: "0" },
+					},
+				],
+			},
+			"fixture://desc",
+		);
+		const { state } = reconcileCatalog({
+			catalog,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+		});
+		expect(state.activeModels["vendor/desc-logged:free"]?.description).toContain(
+			"logged",
+		);
+		expect(state.activeModels["vendor/desc-logged:free"]?.privacyTier).toBe(
+			"logged-upstream",
+		);
+		expect(state.activeModels["vendor/desc-tool:free"]?.toolOnly).toBe(true);
+
+		// Even if an older state entry lacked description, reclassify never downgrades.
+		delete state.activeModels["vendor/desc-logged:free"].description;
+		delete state.activeModels["vendor/desc-tool:free"].description;
+		const { state: rebuilt } = reclassifyProviderState(state, EMPTY_OVERRIDES);
+		expect(rebuilt.activeModels["vendor/desc-logged:free"]?.privacyTier).toBe(
+			"logged-upstream",
+		);
+		expect(rebuilt.activeModels["vendor/desc-logged:free"]?.tags).toContain(
+			"logged-upstream",
+		);
+		expect(rebuilt.activeModels["vendor/desc-tool:free"]?.toolOnly).toBe(true);
+		expect(rebuilt.activeModels["vendor/desc-tool:free"]?.tags).toContain("tool-only");
+	});
+
+	test("arms absolute free floor on first run, re-arms after collapse, and blocks cumulative halving", () => {
+		const mkCatalog = (freeCount: number, paidCount = 2) => ({
+			provider: "kilo" as const,
+			source: "fixture://guard",
+			entries: [
+				...Array.from({ length: freeCount }, (_, i) => ({
+					id: `vendor/free-${i}:free`,
+					qualifiedId: `kilo/vendor/free-${i}:free`,
+					free: true,
+					freeSource: "isFree" as const,
+					rawIsFree: true,
+					hasZeroTokenPricing: true,
+					hasNonZeroExtraPricing: false,
+					advertised: {
+						tools: false,
+						vision: false,
+						inputModalities: ["text"],
+						outputModalities: ["text"],
+						supportedParameters: [],
+					},
+				})),
+				...Array.from({ length: paidCount }, (_, i) => ({
+					id: `vendor/paid-${i}`,
+					qualifiedId: `kilo/vendor/paid-${i}`,
+					free: false,
+					freeSource: "isFree" as const,
+					rawIsFree: false,
+					hasZeroTokenPricing: false,
+					hasNonZeroExtraPricing: false,
+					advertised: {
+						tools: false,
+						vision: false,
+						inputModalities: ["text"],
+						outputModalities: ["text"],
+						supportedParameters: [],
+					},
+				})),
+			],
+		});
+
+		// First run with 0 free models fails closed.
+		expect(() =>
+			reconcileCatalog({
+				catalog: mkCatalog(0, 5),
+				previousState: null,
+				overrides: EMPTY_OVERRIDES,
+				nowIso: "2026-12-18T00:00:00.000Z",
+			}),
+		).toThrow(/absolute floor/i);
+
+		// Gradual halving 100 -> 50 -> 25 -> 24 trips cumulative peak floor (25).
+		const s100 = reconcileCatalog({
+			catalog: mkCatalog(100, 10),
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-16T00:00:00.000Z",
+		}).state;
+		expect(s100.peakFreeCount).toBe(100);
+		const s50 = reconcileCatalog({
+			catalog: mkCatalog(50, 60),
+			previousState: s100,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-17T00:00:00.000Z",
+		}).state;
+		expect(s50.peakFreeCount).toBe(100);
+		const s25 = reconcileCatalog({
+			catalog: mkCatalog(25, 85),
+			previousState: s50,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-18T00:00:00.000Z",
+		}).state;
+		expect(() =>
+			reconcileCatalog({
+				catalog: mkCatalog(24, 86),
+				previousState: s25,
+				overrides: EMPTY_OVERRIDES,
+				nowIso: "2026-12-19T00:00:00.000Z",
+			}),
+		).toThrow(/cumulative floor/i);
+
+		// Accepted collapse resets peak, and next run without override re-arms floor.
+		const collapsed = reconcileCatalog({
+			catalog: mkCatalog(0, 110),
+			previousState: s25,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+			allowFreeCollapse: true,
+		}).state;
+		expect(collapsed.peakFreeCount).toBe(0);
+		expect(() =>
+			reconcileCatalog({
+				catalog: mkCatalog(0, 110),
+				previousState: collapsed,
+				overrides: EMPTY_OVERRIDES,
+				nowIso: "2026-12-20T00:00:00.000Z",
+			}),
+		).toThrow(/absolute floor/i);
+
+		// Explicit unsafeDisableCatalogGuard bypasses all checks.
+		expect(() =>
+			reconcileCatalog({
+				catalog: mkCatalog(0, 5),
+				previousState: s100,
+				overrides: EMPTY_OVERRIDES,
+				nowIso: "2026-12-20T00:00:00.000Z",
+				unsafeDisableCatalogGuard: true,
+			}),
+		).not.toThrow();
+	});
+
+	test("dedupe in reconcileCatalog merges modalities and training flags fail-closed", () => {
+		const base = normalizeKiloCatalog(baselineFixture, "fixture://baseline").entries.find(
+			(e) => e.free,
+		)!;
+		const catalog = {
+			provider: "kilo" as const,
+			source: "fixture://dup",
+			entries: [
+				{
+					...base,
+					id: "dup/mixed:free",
+					qualifiedId: "kilo/dup/mixed:free",
+					free: true,
+					advertised: {
+						...base.advertised,
+						mayTrainOnYourPrompts: false,
+						outputModalities: ["text"],
+					},
+				},
+				{
+					...base,
+					id: "dup/mixed:free",
+					qualifiedId: "kilo/dup/mixed:free",
+					free: true,
+					advertised: {
+						...base.advertised,
+						mayTrainOnYourPrompts: true,
+						outputModalities: ["embedding"],
+					},
+				},
+			],
+		};
+		const { state } = reconcileCatalog({
+			catalog,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+		});
+		const model = state.activeModels["dup/mixed:free"];
+		expect(model?.kind).toBe("embedding");
+		expect(model?.privacyTier).toBe("logged-upstream");
+		expect(model?.advertised.mayTrainOnYourPrompts).toBe(true);
 	});
 });

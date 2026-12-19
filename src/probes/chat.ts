@@ -21,6 +21,10 @@ export async function probeChatText(
 		return {
 			ok: false,
 			status: result.status,
+			...(result.abortStatus !== undefined ? { abortStatus: result.abortStatus } : {}),
+			...(result.retryAfterMs !== undefined ? { retryAfterMs: result.retryAfterMs } : {}),
+			...(result.rateLimitScope ? { rateLimitScope: result.rateLimitScope } : {}),
+			...(result.abortedByGuard ? { abortedByGuard: true } : {}),
 			latencyMs: result.latencyMs,
 			error: result.error,
 		};
