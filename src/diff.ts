@@ -1,3 +1,4 @@
+import { isReservedId } from "./adapters/shared";
 import { classifyModel, looksFreeBySuffix, stripFreeSuffix } from "./classify";
 import { emptyProfiles } from "./profiles";
 import type {
@@ -9,7 +10,6 @@ import type {
 	NormalizedCatalogEntry,
 	OverridesFile,
 	ProviderState,
-	RevokedEntry,
 	TrackedConsumer,
 } from "./types";
 
@@ -19,6 +19,9 @@ export interface ReconcileInput {
 	overrides: OverridesFile;
 	nowIso: string;
 	minCatalogRatio?: number;
+	minFreeRatio?: number;
+	minFreeCount?: number;
+	allowFreeCollapse?: boolean;
 	maxEvents?: number;
 }
 
@@ -27,15 +30,32 @@ export interface ReconcileResult {
 	newEvents: ChangeEvent[];
 }
 
+export interface CatalogGuardOptions {
+	minCatalogRatio?: number;
+	minFreeRatio?: number;
+	minFreeCount?: number;
+	allowFreeCollapse?: boolean;
+}
+
 /**
- * Fail-loud guard: refuse empty or suspiciously truncated catalogs so a
- * partial upstream outage can never wipe `state.json` or retire healthy models.
+ * Fail-loud guard: refuse empty, truncated, or wiped-out free-tier catalogs
+ * so an upstream outage or pricing bug cannot wipe `state.json` or publish
+ * zero free models without explicit opt-in (`allowFreeCollapse`).
  */
 export function assertCatalogHealthy(
 	catalog: NormalizedCatalog,
 	previousState: ProviderState | null,
-	minCatalogRatio = 0.5,
+	minCatalogRatioOrOptions: number | CatalogGuardOptions = 0.5,
 ): void {
+	const options: CatalogGuardOptions =
+		typeof minCatalogRatioOrOptions === "number"
+			? { minCatalogRatio: minCatalogRatioOrOptions }
+			: minCatalogRatioOrOptions;
+	const minCatalogRatio = options.minCatalogRatio ?? 0.5;
+	const minFreeRatio = options.minFreeRatio ?? 0.5;
+	const minFreeCount = options.minFreeCount ?? 1;
+	const allowFreeCollapse = Boolean(options.allowFreeCollapse);
+
 	if (catalog.entries.length === 0) {
 		throw new Error(
 			`Aborting ${catalog.provider} discovery: catalog from ${catalog.source} is empty (0 models).`,
@@ -43,13 +63,44 @@ export function assertCatalogHealthy(
 	}
 
 	if (previousState && previousState.lastCatalogCount > 0) {
-		const minExpected = Math.ceil(previousState.lastCatalogCount * minCatalogRatio);
-		if (catalog.entries.length < minExpected) {
+		const minExpectedTotal = Math.ceil(previousState.lastCatalogCount * minCatalogRatio);
+		if (catalog.entries.length < minExpectedTotal) {
 			throw new Error(
-				`Aborting ${catalog.provider} discovery: catalog shrank from ${previousState.lastCatalogCount} to ${catalog.entries.length} models (below ${Math.round(minCatalogRatio * 100)}% floor of ${minExpected}).`,
+				`Aborting ${catalog.provider} discovery: catalog shrank from ${previousState.lastCatalogCount} to ${catalog.entries.length} models (below ${Math.round(minCatalogRatio * 100)}% floor of ${minExpectedTotal}).`,
 			);
 		}
 	}
+
+	if (!allowFreeCollapse && previousState) {
+		const prevFreeCount = Object.keys(previousState.activeModels).length;
+		const nextFreeCount = catalog.entries.filter((e) => e.free).length;
+		if (prevFreeCount > 0) {
+			const ratioFloor = Math.ceil(prevFreeCount * minFreeRatio);
+			const requiredFree = Math.max(minFreeCount, ratioFloor);
+			if (nextFreeCount < requiredFree) {
+				throw new Error(
+					`Aborting ${catalog.provider} discovery: free model count collapsed from ${prevFreeCount} to ${nextFreeCount} (below floor of ${requiredFree}; pass --allow-free-collapse to override intentionally).`,
+				);
+			}
+		}
+	}
+}
+
+/** Deduplicate fail-closed (non-free copy beats free copy) and drop reserved IDs. */
+function dedupeCatalogEntries(
+	entries: readonly NormalizedCatalogEntry[],
+): NormalizedCatalogEntry[] {
+	const map = new Map<string, NormalizedCatalogEntry>();
+	for (const entry of entries) {
+		if (!entry.id || isReservedId(entry.id)) continue;
+		const existing = map.get(entry.id);
+		if (!existing) {
+			map.set(entry.id, entry);
+		} else if (existing.free && !entry.free) {
+			map.set(entry.id, entry);
+		}
+	}
+	return [...map.values()];
 }
 
 function makeEvent(
@@ -116,33 +167,67 @@ function formatChangeMap(
 		.join(", ");
 }
 
+function toSafeMap<T>(record: Readonly<Record<string, T>> | undefined): Map<string, T> {
+	const map = new Map<string, T>();
+	if (!record) return map;
+	for (const [key, value] of Object.entries(record)) {
+		if (!isReservedId(key)) {
+			map.set(key, value);
+		}
+	}
+	return map;
+}
+
+function mapToNullProtoRecord<T>(map: ReadonlyMap<string, T>): Record<string, T> {
+	const out = Object.create(null) as Record<string, T>;
+	for (const [key, value] of map) {
+		if (!isReservedId(key)) {
+			out[key] = value;
+		}
+	}
+	return out;
+}
+
 export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 	const {
-		catalog,
+		catalog: rawCatalog,
 		previousState,
 		overrides,
 		nowIso,
 		minCatalogRatio = 0.5,
+		minFreeRatio = 0.5,
+		minFreeCount = 1,
+		allowFreeCollapse = false,
 		maxEvents = 200,
 	} = input;
 
-	assertCatalogHealthy(catalog, previousState, minCatalogRatio);
-
-	const provider = catalog.provider;
-	const prevActive = previousState?.activeModels ?? {};
-	const nextRevoked: Record<string, RevokedEntry> = {
-		...(previousState?.revoked ?? {}),
+	const dedupedEntries = dedupeCatalogEntries(rawCatalog.entries);
+	const catalog: NormalizedCatalog = {
+		...rawCatalog,
+		entries: dedupedEntries,
 	};
 
+	assertCatalogHealthy(catalog, previousState, {
+		minCatalogRatio,
+		minFreeRatio,
+		minFreeCount,
+		allowFreeCollapse,
+	});
+
+	const provider = catalog.provider;
+	const prevActiveMap = toSafeMap(previousState?.activeModels);
+	const nextRevokedMap = toSafeMap(previousState?.revoked);
+
 	for (const seed of overrides.seedRevoked) {
+		if (isReservedId(seed.id)) continue;
 		const seedMatchesProvider =
 			!seed.qualifiedId || seed.qualifiedId.startsWith(`${provider}/`);
 		if (!seedMatchesProvider) continue;
-		if (!nextRevoked[seed.id] && !prevActive[seed.id]) {
-			nextRevoked[seed.id] = {
+		if (!nextRevokedMap.has(seed.id) && !prevActiveMap.has(seed.id)) {
+			nextRevokedMap.set(seed.id, {
 				...seed,
 				looksFreeBySuffix: seed.looksFreeBySuffix || looksFreeBySuffix(seed.id),
-			};
+			});
 		}
 	}
 
@@ -151,14 +236,14 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		catalogById.set(entry.id, entry);
 	}
 
-	const nextActive: Record<string, ActiveModelState> = {};
+	const nextActiveMap = new Map<string, ActiveModelState>();
 	const newEvents: ChangeEvent[] = [];
 	const sortedEntries = [...catalog.entries].sort((a, b) => a.id.localeCompare(b.id));
 
 	for (const entry of sortedEntries) {
 		if (entry.free) {
 			const classified = classifyModel(entry, overrides.models);
-			const prev = prevActive[entry.id];
+			const prev = prevActiveMap.get(entry.id);
 			const active: ActiveModelState = {
 				...classified,
 				status: "active",
@@ -167,7 +252,7 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 				...(prev?.probes !== undefined ? { probes: prev.probes } : {}),
 				...(prev?.health !== undefined ? { health: prev.health } : {}),
 			};
-			nextActive[entry.id] = active;
+			nextActiveMap.set(entry.id, active);
 
 			if (prev) {
 				const capDiff = diffCapabilities(prev, active);
@@ -196,9 +281,9 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 						),
 					);
 				}
-			} else if (nextRevoked[entry.id]) {
-				const prior = nextRevoked[entry.id];
-				delete nextRevoked[entry.id];
+			} else if (nextRevokedMap.has(entry.id)) {
+				const prior = nextRevokedMap.get(entry.id)!;
+				nextRevokedMap.delete(entry.id);
 				newEvents.push(
 					makeEvent(
 						provider,
@@ -231,8 +316,8 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 
 		// Non-free entry: catch both active-to-paid flips and unseen `:free` suffix traps.
 		const suffixTrap = looksFreeBySuffix(entry.id);
-		if (prevActive[entry.id]) {
-			nextRevoked[entry.id] = {
+		if (prevActiveMap.has(entry.id)) {
+			nextRevokedMap.set(entry.id, {
 				id: entry.id,
 				qualifiedId: entry.qualifiedId,
 				reason: "flipped_paid",
@@ -241,7 +326,7 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 				note: suffixTrap
 					? "Previously free model now marked non-free while keeping free-tier suffix."
 					: "Previously free model is now marked non-free in catalog.",
-			};
+			});
 			newEvents.push(
 				makeEvent(
 					provider,
@@ -252,15 +337,15 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 					{ looksFreeBySuffix: suffixTrap, freeSource: entry.freeSource },
 				),
 			);
-		} else if (suffixTrap && !nextRevoked[entry.id]) {
-			nextRevoked[entry.id] = {
+		} else if (suffixTrap && !nextRevokedMap.has(entry.id)) {
+			nextRevokedMap.set(entry.id, {
 				id: entry.id,
 				qualifiedId: entry.qualifiedId,
 				reason: "flipped_paid",
 				detectedAt: nowIso,
 				looksFreeBySuffix: true,
 				note: "Catalog marks model as non-free while ID carries a free-tier suffix.",
-			};
+			});
 			newEvents.push(
 				makeEvent(
 					provider,
@@ -274,7 +359,7 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		}
 	}
 
-	const prevIds = Object.keys(prevActive).sort();
+	const prevIds = [...prevActiveMap.keys()].sort();
 	for (const id of prevIds) {
 		if (!catalogById.has(id)) {
 			const suffixTrap = looksFreeBySuffix(id);
@@ -285,14 +370,14 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 				paidCounterpart && !paidCounterpart.free
 					? `Removed from free catalog; paid counterpart ${paidCounterpartId} is present.`
 					: "Previously free model disappeared from catalog.";
-			nextRevoked[id] = {
+			nextRevokedMap.set(id, {
 				id,
 				qualifiedId: `${provider}/${id}`,
 				reason: "removed_from_catalog",
 				detectedAt: nowIso,
 				looksFreeBySuffix: suffixTrap,
 				note,
-			};
+			});
 			newEvents.push(
 				makeEvent(
 					provider,
@@ -319,9 +404,9 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 
 	const prevProfiles = previousState?.profiles ?? emptyProfiles();
 	const nextProfiles = {
-		"coding-agent": prevProfiles["coding-agent"].filter((id) => Boolean(nextActive[id])),
-		"finance-json": prevProfiles["finance-json"].filter((id) => Boolean(nextActive[id])),
-		"fast-chat": prevProfiles["fast-chat"].filter((id) => Boolean(nextActive[id])),
+		"coding-agent": prevProfiles["coding-agent"].filter((id) => nextActiveMap.has(id)),
+		"finance-json": prevProfiles["finance-json"].filter((id) => nextActiveMap.has(id)),
+		"fast-chat": prevProfiles["fast-chat"].filter((id) => nextActiveMap.has(id)),
 	};
 
 	return {
@@ -330,12 +415,70 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 			source: catalog.source,
 			lastRunAt: nowIso,
 			lastCatalogCount: catalog.entries.length,
-			activeModels: nextActive,
-			revoked: nextRevoked,
+			activeModels: mapToNullProtoRecord(nextActiveMap),
+			revoked: mapToNullProtoRecord(nextRevokedMap),
 			profiles: nextProfiles,
 			events: mergedEvents,
 		},
 		newEvents,
+	};
+}
+
+/**
+ * Reclassify persisted active models in-place (used by `radar:build` so stale
+ * privacy tiers/kinds/tags from older code are never re-published unchanged).
+ */
+export function reclassifyProviderState(
+	state: ProviderState,
+	overrides: OverridesFile,
+): { state: ProviderState; changed: number } {
+	const nextActive = new Map<string, ActiveModelState>();
+	let changed = 0;
+
+	for (const [id, model] of Object.entries(state.activeModels)) {
+		if (isReservedId(id)) continue;
+		const reclassified = classifyModel(
+			{
+				id: model.id,
+				qualifiedId: model.qualifiedId,
+				name: model.name,
+				free: model.free,
+				freeSource: model.freeSource,
+				contextLength: model.contextLength,
+				maxOutput: model.maxOutput,
+				advertised: model.advertised,
+				hasZeroTokenPricing: model.free,
+				hasNonZeroExtraPricing: false,
+			},
+			overrides.models,
+		);
+		const tagsChanged = JSON.stringify(reclassified.tags) !== JSON.stringify(model.tags);
+		if (
+			reclassified.kind !== model.kind ||
+			reclassified.privacyTier !== model.privacyTier ||
+			reclassified.toolOnly !== model.toolOnly ||
+			reclassified.notes !== model.notes ||
+			tagsChanged
+		) {
+			changed += 1;
+		}
+		nextActive.set(id, {
+			...model,
+			kind: reclassified.kind,
+			privacyTier: reclassified.privacyTier,
+			toolOnly: reclassified.toolOnly,
+			advertised: reclassified.advertised,
+			notes: reclassified.notes,
+			tags: reclassified.tags,
+		});
+	}
+
+	return {
+		state: {
+			...state,
+			activeModels: mapToNullProtoRecord(nextActive),
+		},
+		changed,
 	};
 }
 
@@ -344,6 +487,8 @@ export function computeConsumerDrift(
 	state: ProviderState,
 	catalogById?: ReadonlyMap<string, NormalizedCatalogEntry>,
 ): ConsumerDriftReport[] {
+	const activeMap = toSafeMap(state.activeModels);
+	const revokedMap = toSafeMap(state.revoked);
 	const reports: ConsumerDriftReport[] = [];
 
 	for (const consumer of consumers) {
@@ -356,8 +501,8 @@ export function computeConsumerDrift(
 		const flaggedNonIdeal: ConsumerDriftEntry[] = [];
 
 		for (const id of consumer.models) {
-			const active = state.activeModels[id];
-			const revoked = state.revoked[id];
+			const active = activeMap.get(id);
+			const revoked = revokedMap.get(id);
 			const rawEntry = catalogById?.get(id);
 			const bareId = stripFreeSuffix(id);
 			const paidCounterpart =
@@ -403,7 +548,7 @@ export function computeConsumerDrift(
 			});
 		}
 
-		const newFreeInCatalog = Object.values(state.activeModels)
+		const newFreeInCatalog = [...activeMap.values()]
 			.filter((model) => {
 				if (consumerSet.has(model.id)) return false;
 				if (model.kind !== "chat" || model.toolOnly) return false;

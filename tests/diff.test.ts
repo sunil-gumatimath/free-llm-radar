@@ -3,6 +3,7 @@ import { normalizeKiloCatalog } from "../src/adapters/kilo";
 import {
 	assertCatalogHealthy,
 	computeConsumerDrift,
+	reclassifyProviderState,
 	reconcileCatalog,
 } from "../src/diff";
 import type { OverridesFile, TrackedConsumer } from "../src/types";
@@ -176,5 +177,89 @@ describe("diff & reconcile", () => {
 			"stealth/glyph-cluster",
 		]);
 		expect(report.newFreeInCatalog).toEqual(["prime-intellect/intellect-4:free"]);
+	});
+
+	test("blocks free-tier wipe even when total catalog count stays stable unless overridden", () => {
+		const baseline = normalizeKiloCatalog(baselineFixture, "fixture://baseline");
+		const { state } = reconcileCatalog({
+			catalog: baseline,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-18T00:00:00.000Z",
+		});
+
+		const wiped = {
+			...baseline,
+			entries: baseline.entries.map((entry) => ({ ...entry, free: false })),
+		};
+		expect(() =>
+			reconcileCatalog({
+				catalog: wiped,
+				previousState: state,
+				overrides: EMPTY_OVERRIDES,
+				nowIso: "2026-12-19T00:00:00.000Z",
+			}),
+		).toThrow(/free model count collapsed/i);
+
+		const allowed = reconcileCatalog({
+			catalog: wiped,
+			previousState: state,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+			allowFreeCollapse: true,
+		});
+		expect(Object.keys(allowed.state.activeModels)).toEqual([]);
+	});
+
+	test("ignores reserved prototype IDs and deduplicates free-first duplicates fail-closed", () => {
+		const baseline = normalizeKiloCatalog(baselineFixture, "fixture://baseline");
+		const baseFree = baseline.entries.find((e) => e.free)!;
+		const withBad = {
+			...baseline,
+			entries: [
+				{ ...baseFree, id: "constructor", qualifiedId: "kilo/constructor" },
+				{ ...baseFree, id: "__proto__", qualifiedId: "kilo/__proto__" },
+				{
+					...baseFree,
+					id: "dup/model:free",
+					qualifiedId: "kilo/dup/model:free",
+					free: true,
+				},
+				{
+					...baseFree,
+					id: "dup/model:free",
+					qualifiedId: "kilo/dup/model:free",
+					free: false,
+				},
+			],
+		};
+		const { state } = reconcileCatalog({
+			catalog: withBad,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+		});
+		expect(Object.keys(state.activeModels)).toEqual([]);
+		expect(Object.hasOwn(state.revoked, "dup/model:free")).toBe(true);
+		expect(Object.hasOwn(state.activeModels, "constructor")).toBe(false);
+		expect(Object.hasOwn(state.activeModels, "__proto__")).toBe(false);
+	});
+
+	test("reclassifyProviderState updates stale privacyTier in-place", () => {
+		const baseline = normalizeKiloCatalog(baselineFixture, "fixture://baseline");
+		const { state } = reconcileCatalog({
+			catalog: baseline,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-12-19T00:00:00.000Z",
+		});
+		const id = "nvidia/nemotron-3.5-super-vl:free";
+		state.activeModels[id].privacyTier = "standard";
+		const { state: reclassified, changed } = reclassifyProviderState(
+			state,
+			EMPTY_OVERRIDES,
+		);
+		expect(changed).toBe(1);
+		expect(reclassified.activeModels[id].privacyTier).toBe("logged-upstream");
 	});
 });

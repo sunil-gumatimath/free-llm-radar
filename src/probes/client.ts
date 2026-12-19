@@ -1,5 +1,11 @@
 import { sanitizeErrorMessage } from "../config";
 
+const MAX_RESPONSE_BYTES = 256 * 1024;
+const MAX_ERROR_BODY_BYTES = 16 * 1024;
+const MAX_TEXT_CHARS = 16 * 1024;
+const MAX_TOOL_CALLS = 16;
+const MAX_TOOL_ARGS_CHARS = 16 * 1024;
+
 export interface ChatToolCall {
 	id: string;
 	type: "function";
@@ -71,9 +77,41 @@ export function chatCompletionsUrl(baseUrl: string): string {
 		: `${trimmed}/v1/chat/completions`;
 }
 
+export async function readResponseTextLimited(
+	response: Response,
+	maxBytes: number,
+): Promise<{ text: string; exceeded: boolean }> {
+	if (!response.body) {
+		return { text: "", exceeded: false };
+	}
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	let total = 0;
+	let text = "";
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => {});
+				return { text: "", exceeded: true };
+			}
+			text += decoder.decode(value, { stream: true });
+		}
+		text += decoder.decode();
+		return { text, exceeded: false };
+	} finally {
+		reader.releaseLock();
+	}
+}
+
 function extractTextContent(raw: unknown): string {
-	if (typeof raw === "string") return raw.trim();
-	if (Array.isArray(raw)) {
+	let text = "";
+	if (typeof raw === "string") {
+		text = raw.trim();
+	} else if (Array.isArray(raw)) {
 		const parts: string[] = [];
 		for (const part of raw) {
 			if (
@@ -86,15 +124,16 @@ function extractTextContent(raw: unknown): string {
 				parts.push((part as { text: string }).text);
 			}
 		}
-		return parts.join("").trim();
+		text = parts.join("").trim();
 	}
-	return "";
+	return text.length > MAX_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) : text;
 }
 
 function extractToolCalls(raw: unknown): ChatToolCall[] {
 	if (!Array.isArray(raw)) return [];
 	const calls: ChatToolCall[] = [];
 	for (const item of raw) {
+		if (calls.length >= MAX_TOOL_CALLS) break;
 		if (!item || typeof item !== "object") continue;
 		const obj = item as {
 			id?: unknown;
@@ -104,13 +143,17 @@ function extractToolCalls(raw: unknown): ChatToolCall[] {
 		if (
 			typeof obj.function?.name === "string" &&
 			obj.function.name.length > 0 &&
-			typeof obj.function.arguments === "string"
+			typeof obj.function.arguments === "string" &&
+			obj.function.arguments.length <= MAX_TOOL_ARGS_CHARS
 		) {
 			calls.push({
-				id: typeof obj.id === "string" && obj.id ? obj.id : `call_${calls.length + 1}`,
+				id:
+					typeof obj.id === "string" && obj.id
+						? obj.id.slice(0, 128)
+						: `call_${calls.length + 1}`,
 				type: "function",
 				function: {
-					name: obj.function.name,
+					name: obj.function.name.slice(0, 128),
 					arguments: obj.function.arguments,
 				},
 			});
@@ -123,6 +166,7 @@ export function createProbeClient(options: {
 	baseUrl: string;
 	apiKey: string;
 	timeoutMs?: number;
+	maxResponseBytes?: number;
 	preferXApiKey?: boolean;
 	fetchFn?: typeof fetch;
 }): ProbeClient {
@@ -130,11 +174,12 @@ export function createProbeClient(options: {
 	const url = chatCompletionsUrl(baseUrl);
 	const apiKey = options.apiKey.trim();
 	const timeoutMs = options.timeoutMs ?? 20_000;
+	const maxResponseBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
 	const preferXApiKey = options.preferXApiKey ?? true;
 	const fetchFn = options.fetchFn ?? fetch;
 	const secrets = apiKey ? [apiKey] : [];
-	// Cache the winning auth scheme across calls so Bearer-only Kilo keys don't
-	// pay a wasted 401 round-trip on every single probe request.
+	// Cache the winning auth scheme ONLY after an HTTP 2xx response so a
+	// transient 429/500 on the Bearer retry cannot poison subsequent calls.
 	const authState = { useBearer: !preferXApiKey };
 
 	const makeInstance = (guard?: () => string | undefined): ProbeClient => {
@@ -192,7 +237,7 @@ export function createProbeClient(options: {
 							};
 						}
 						response = await send(request, true);
-						if (response.status !== 401) {
+						if (response.ok) {
 							authState.useBearer = true;
 						}
 					}
@@ -209,7 +254,11 @@ export function createProbeClient(options: {
 
 				const latencyMs = Date.now() - startedAt;
 				if (!response.ok) {
-					const body = await response.text().catch(() => "");
+					const read = await readResponseTextLimited(
+						response,
+						MAX_ERROR_BODY_BYTES,
+					).catch(() => ({ text: "", exceeded: false }));
+					const body = read.exceeded ? "[error body exceeded cap]" : read.text;
 					return {
 						ok: false,
 						status: response.status,
@@ -222,9 +271,34 @@ export function createProbeClient(options: {
 					};
 				}
 
+				let rawBody: string;
+				try {
+					const read = await readResponseTextLimited(response, maxResponseBytes);
+					if (read.exceeded) {
+						return {
+							ok: false,
+							status: response.status,
+							latencyMs,
+							text: "",
+							toolCalls: [],
+							error: `Response exceeded ${maxResponseBytes} byte limit`,
+						};
+					}
+					rawBody = read.text;
+				} catch (error) {
+					return {
+						ok: false,
+						status: response.status,
+						latencyMs,
+						text: "",
+						toolCalls: [],
+						error: `Failed to read response: ${sanitizeErrorMessage(error, secrets, 120)}`,
+					};
+				}
+
 				let json: unknown;
 				try {
-					json = await response.json();
+					json = JSON.parse(rawBody);
 				} catch (error) {
 					return {
 						ok: false,

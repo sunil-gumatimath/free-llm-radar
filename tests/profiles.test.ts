@@ -286,5 +286,20 @@ describe("profiles", () => {
 			"finance-json": [],
 			"fast-chat": [],
 		});
+
+		// Future lastProbedAt (beyond 5m clock skew) fails closed.
+		const future = makeProbedModel("future/model:free", {
+			at: "2027-01-01T00:00:00.000Z",
+		});
+		expect(
+			computeProfiles(
+				{ activeModels: { [future.id]: future }, revoked: {} },
+				{ nowIso: "2026-12-19T00:00:00.000Z" },
+			),
+		).toEqual({
+			"coding-agent": [],
+			"finance-json": [],
+			"fast-chat": [],
+		});
 	});
 });

@@ -14,7 +14,7 @@
           "kind": "router",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "router",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 262144,
           "maxOutput": 235929,
@@ -48,6 +48,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "router",
             "structured-outputs",
@@ -95,7 +96,7 @@
               "tools"
             ]
           },
-          "notes": "Auto-rotates free models; Kilo warns prompts may be logged upstream and used for training.",
+          "notes": "Auto-rotates free models; upstream warns prompts may be logged and used for training.",
           "tags": [
             "logged-upstream",
             "reasoning",
@@ -113,7 +114,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 262144,
           "maxOutput": 8192,
@@ -155,6 +156,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "structured-outputs",
             "tools"
@@ -170,7 +172,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 256000,
           "maxOutput": 65536,
@@ -204,6 +206,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "tools",
             "vision"
@@ -219,7 +222,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 1000000,
           "maxOutput": 65536,
@@ -251,6 +254,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "tools"
           ],
@@ -265,7 +269,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 1000000,
           "maxOutput": 65536,
@@ -295,8 +299,9 @@
               "top_p"
             ]
           },
-          "notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat.",
+          "notes": "Observed inaccurate finance arithmetic in benchmarks despite valid chat responses.",
           "tags": [
+            "logged-upstream",
             "reasoning",
             "tools"
           ],
@@ -311,7 +316,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 1000000,
           "maxOutput": 131072,
@@ -346,6 +351,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "structured-outputs",
             "tools",
@@ -424,7 +430,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 1048576,
           "maxOutput": 131072,
@@ -460,6 +466,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "structured-outputs",
             "tools"
@@ -475,7 +482,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 262144,
           "maxOutput": 235929,
@@ -508,8 +515,9 @@
               "top_p"
             ]
           },
-          "notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
+          "notes": "Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
           "tags": [
+            "logged-upstream",
             "reasoning",
             "structured-outputs",
             "tools"
@@ -525,7 +533,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": true,
           "contextLength": 100000,
           "maxOutput": 90000,
@@ -552,6 +560,7 @@
           },
           "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
           "tags": [
+            "logged-upstream",
             "tool-only",
             "tools"
           ],
@@ -566,7 +575,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": true,
           "contextLength": 1000000,
           "maxOutput": 900000,
@@ -593,6 +602,7 @@
           },
           "notes": "Constrained Decoding Model (CDM) — returns tool calls only, never answer text.",
           "tags": [
+            "logged-upstream",
             "tool-only",
             "tools"
           ],
@@ -653,7 +663,7 @@
           "kind": "chat",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "standard",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 524288,
           "maxOutput": 131072,
@@ -681,6 +691,7 @@
             ]
           },
           "tags": [
+            "logged-upstream",
             "reasoning",
             "tools"
           ],
@@ -696,7 +707,7 @@
           "reason": "flipped_paid",
           "detectedAt": "2026-11-22T00:00:00.000Z",
           "looksFreeBySuffix": true,
-          "note": "Recorded in claude-code-proxy/src/providers.ts as billing per token (isFree=false) while keeping :free suffix."
+          "note": "Billing per token (isFree=false) while keeping :free suffix."
         },
         "baidu/ernie-5.5-flash-preview:free": {
           "id": "baidu/ernie-5.5-flash-preview:free",
@@ -704,7 +715,7 @@
           "reason": "flipped_paid",
           "detectedAt": "2026-12-15T00:00:00.000Z",
           "looksFreeBySuffix": true,
-          "note": "Recorded in ai-personal-finance-tracker as leaving the free tier (paid counterpart: baidu/ernie-5.5-flash-preview)."
+          "note": "Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview)."
         },
         "inclusionai/ling-3.1-flash": {
           "id": "inclusionai/ling-3.1-flash",
@@ -712,7 +723,7 @@
           "reason": "flipped_paid",
           "detectedAt": "2026-12-15T00:00:00.000Z",
           "looksFreeBySuffix": false,
-          "note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as leaving the free catalog (now paid)."
+          "note": "Left the free catalog (now paid)."
         },
         "inclusionai/ling-3.0-flash-fin:free": {
           "id": "inclusionai/ling-3.0-flash-fin:free",
@@ -720,7 +731,7 @@
           "reason": "removed_from_catalog",
           "detectedAt": "2026-12-15T00:00:00.000Z",
           "looksFreeBySuffix": true,
-          "note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as retired from the free catalog."
+          "note": "Retired from the free catalog."
         },
         "inclusionai/ling-3.0-flash:free": {
           "id": "inclusionai/ling-3.0-flash:free",
@@ -728,7 +739,7 @@
           "reason": "removed_from_catalog",
           "detectedAt": "2026-12-15T00:00:00.000Z",
           "looksFreeBySuffix": true,
-          "note": "Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as a retired previous default."
+          "note": "Retired previous default model."
         }
       },
       "profiles": {
@@ -1342,7 +1353,7 @@
               "top_p"
             ]
           },
-          "notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat.",
+          "notes": "Observed inaccurate finance arithmetic in benchmarks despite valid chat responses.",
           "tags": [
             "reasoning",
             "tools"
@@ -1551,7 +1562,7 @@
               "top_p"
             ]
           },
-          "notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
+          "notes": "Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
           "tags": [
             "reasoning",
             "structured-outputs",

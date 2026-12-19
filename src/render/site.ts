@@ -1,6 +1,7 @@
 import { join } from "node:path";
-import { writeTextAtomic } from "../state";
+import { assertSafeProviderName, writeTextAtomic } from "../state";
 import type { AllProvidersOutput } from "../types";
+import { escapeXml } from "./rss";
 
 function safeJsonForScriptTag(value: unknown): string {
 	return JSON.stringify(value)
@@ -15,7 +16,11 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 	const embeddedJson = safeJsonForScriptTag(data);
 	const providerNames = Object.keys(data.providers).sort();
 	const providerOptions = providerNames
-		.map((p) => `<option value="${p}">${p}</option>`)
+		.map((p) => {
+			assertSafeProviderName(p);
+			const esc = escapeXml(p);
+			return `<option value="${esc}">${esc}</option>`;
+		})
 		.join("");
 
 	return `<!doctype html>

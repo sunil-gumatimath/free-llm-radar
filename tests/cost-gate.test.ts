@@ -93,11 +93,25 @@ describe("cost gate", () => {
 		).toThrow(CostGateError);
 	});
 
-	test("skips non-chat model kinds", () => {
+	test("skips non-chat model kinds and allowlists chat only", () => {
 		expect(canProbeModelKind({ kind: "chat" }).eligible).toBe(true);
 		expect(canProbeModelKind({ kind: "router" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "moderation" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "audio" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "image" }).eligible).toBe(false);
+		expect(canProbeModelKind({ kind: "embedding" }).eligible).toBe(false);
+		expect(canProbeModelKind({ kind: "video" }).eligible).toBe(false);
+		expect(canProbeModelKind({ kind: "unknown-future-kind" as "chat" }).eligible).toBe(
+			false,
+		);
+	});
+
+	test("blocks reserved prototype model IDs", () => {
+		expect(() => assertFreeForProbe(makeEntry({ id: "constructor" }))).toThrow(
+			CostGateError,
+		);
+		expect(() => assertFreeForProbe(makeEntry({ id: "__proto__" }))).toThrow(
+			CostGateError,
+		);
 	});
 });

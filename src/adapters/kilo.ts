@@ -1,10 +1,14 @@
 import type {
-	FreeSource,
 	KiloCatalogModelRaw,
 	NormalizedCatalog,
 	NormalizedCatalogEntry,
 } from "../types";
-import { fetchCatalogJson, inspectPricing, normalizeOpenAiCatalog } from "./shared";
+import {
+	fetchCatalogJson,
+	type FreeResolution,
+	inspectPricing,
+	normalizeOpenAiCatalog,
+} from "./shared";
 import type { AdapterFetchOptions, ProviderAdapter } from "./types";
 
 export const KILO_PROVIDER = "kilo" as const;
@@ -13,26 +17,28 @@ export const KILO_DEFAULT_BASE_URL = "https://api.kilo.ai/api/gateway";
 /**
  * Resolve free-tier status from a Kilo catalog entry.
  *
- * `isFree` is authoritative because Kilo bills against it and marks $0-token
- * non-free models (e.g., `google/lyria-*` with per-request fees, or paid
- * variants with zero token pricing fields) as `isFree: false`.
- *
- * Pricing fallback applies ONLY when `isFree` is omitted, and requires both
- * prompt and completion to parse to 0 with no positive extra fee fields.
- * Model ID suffixes (`:free` / `-free`) are never trusted here.
+ * - Non-boolean defined `isFree` (e.g. `"false"`, `0`) fails closed (`free: false`).
+ * - `isFree: true` still requires pricing (when present) to confirm exact $0
+ *   prompt/completion with no non-zero or unparseable extra fees.
+ * - Pricing fallback applies ONLY when `isFree` is omitted/null.
+ * - Model ID suffixes (`:free` / `-free`) are never trusted.
  */
-export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
-	free: boolean;
-	freeSource: FreeSource;
-	hasZeroTokenPricing: boolean;
-	hasNonZeroExtraPricing: boolean;
-	pricingPresent: boolean;
-	hasPositiveTokenPricing: boolean;
-} {
+export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): FreeResolution {
 	const pricing = inspectPricing(raw.pricing);
 	const { hasZeroTokenPricing, hasNonZeroExtraPricing } = pricing;
 
-	if (typeof raw.isFree === "boolean") {
+	if (raw.isFree !== undefined && raw.isFree !== null) {
+		if (typeof raw.isFree !== "boolean") {
+			return {
+				free: false,
+				freeSource: "isFree",
+				hasZeroTokenPricing,
+				hasNonZeroExtraPricing,
+				pricingPresent: pricing.pricingPresent,
+				hasPositiveTokenPricing: pricing.hasPositiveTokenPricing,
+				invalidIsFree: true,
+			};
+		}
 		const pricingContradictsFree =
 			pricing.pricingPresent &&
 			(!hasZeroTokenPricing || hasNonZeroExtraPricing || pricing.hasPositiveTokenPricing);
@@ -43,6 +49,7 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 			hasNonZeroExtraPricing,
 			pricingPresent: pricing.pricingPresent,
 			hasPositiveTokenPricing: pricing.hasPositiveTokenPricing,
+			invalidIsFree: false,
 		};
 	}
 
@@ -53,6 +60,7 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 		hasNonZeroExtraPricing,
 		pricingPresent: pricing.pricingPresent,
 		hasPositiveTokenPricing: pricing.hasPositiveTokenPricing,
+		invalidIsFree: false,
 	};
 }
 

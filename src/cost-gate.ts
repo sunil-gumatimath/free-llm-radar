@@ -1,3 +1,4 @@
+import { isReservedId } from "./adapters/shared";
 import type { ActiveModelState, NormalizedCatalogEntry, ProviderState } from "./types";
 
 export class CostGateError extends Error {
@@ -15,17 +16,25 @@ export class CostGateError extends Error {
  *
  * No override flag exists (`--allow-paid-probes` is intentionally absent).
  * Blocks any model that is not confirmed `$0` by the live catalog, carries
- * positive extra fees (e.g. per-request/audio charges), or sits in `revoked`.
+ * non-zero or unparseable extra fees, uses a reserved ID, or sits in `revoked`.
  */
 export function assertFreeForProbe(
 	entry: NormalizedCatalogEntry,
 	state?: Pick<ProviderState, "revoked">,
 ): void {
-	if (state?.revoked[entry.id]) {
+	if (isReservedId(entry.id)) {
+		throw new CostGateError(entry.id, "reserved model ID is forbidden");
+	}
+
+	if (state?.revoked && Object.hasOwn(state.revoked, entry.id)) {
 		throw new CostGateError(
 			entry.id,
 			`model is in revoked tombstones (${state.revoked[entry.id].reason})`,
 		);
+	}
+
+	if (entry.invalidIsFree) {
+		throw new CostGateError(entry.id, "catalog isFree field is not a strict boolean");
 	}
 
 	if (!entry.free) {
@@ -60,24 +69,20 @@ export function assertFreeForProbe(
 	if (entry.hasNonZeroExtraPricing) {
 		throw new CostGateError(
 			entry.id,
-			"catalog pricing includes a positive extra fee (request/image/audio/web_search/reasoning)",
+			"catalog pricing includes a non-zero or unparseable extra fee",
 		);
 	}
 }
 
+/** Allowlist only `"chat"` — unknown/corrupt kinds fail closed. */
 export function canProbeModelKind(model: Pick<ActiveModelState, "kind">): {
 	eligible: boolean;
 	skipReason?: string;
 } {
-	if (
-		model.kind === "moderation" ||
-		model.kind === "audio" ||
-		model.kind === "image" ||
-		model.kind === "router"
-	) {
+	if (model.kind !== "chat") {
 		return {
 			eligible: false,
-			skipReason: `non-chat kind (${model.kind})`,
+			skipReason: `non-chat kind (${String(model.kind)})`,
 		};
 	}
 	return { eligible: true };

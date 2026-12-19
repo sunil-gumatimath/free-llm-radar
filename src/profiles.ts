@@ -118,9 +118,11 @@ function qualifiesForProfile(
 	if (!model.probes) return false;
 	const probedMs = Date.parse(model.probes.lastProbedAt);
 	const maxAgeMs = (options.maxProbeAgeHours ?? DEFAULT_MAX_PROBE_AGE_HOURS) * 3_600_000;
+	const maxFutureSkewMs = 5 * 60_000;
 	if (
 		!Number.isFinite(nowMs) ||
 		!Number.isFinite(probedMs) ||
+		probedMs > nowMs + maxFutureSkewMs ||
 		nowMs - probedMs > maxAgeMs
 	) {
 		return false;
@@ -190,7 +192,7 @@ export function computeProfiles(
 	options: ComputeProfilesOptions = {},
 ): ProviderProfiles {
 	const active = Object.values(state.activeModels).filter(
-		(model) => !state.revoked[model.id],
+		(model) => !Object.hasOwn(state.revoked, model.id),
 	);
 	const prevProfiles = state.profiles ?? emptyProfiles();
 	const nowMs = options.nowIso ? Date.parse(options.nowIso) : Date.now();

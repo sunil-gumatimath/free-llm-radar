@@ -135,30 +135,30 @@ Last discovered: **2026-12-19T13:09:57.941Z** | Catalog total: **477** | Free ac
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
-| `~recursive/flint-latest:free` | router | router | 262K | 236K | — | — | — | — | — | — | — | may train on prompts |
-| `kilo-auto/free` | router | logged-upstream | 256K | 33K | — | — | — | — | — | — | — | may train on prompts; Auto-rotates free models; Kilo warns prompts may be logged upstream and used for training. |
-| `liquid/lfm-3-1.7b:free` | chat | standard | 262K | 8K | — | — | — | — | — | — | — | may train on prompts |
-| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | standard | 256K | 66K | — | — | — | — | — | — | — | may train on prompts |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
-| `nvidia/nemotron-3.5-lightning:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | may train on prompts; Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat. |
-| `nvidia/nemotron-3.5-super-vl:free` | chat | standard | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
+| `~recursive/flint-latest:free` | router | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts |
+| `kilo-auto/free` | router | logged-upstream | 256K | 33K | — | — | — | — | — | — | — | may train on prompts; Auto-rotates free models; upstream warns prompts may be logged and used for training. |
+| `liquid/lfm-3-1.7b:free` | chat | logged-upstream | 262K | 8K | — | — | — | — | — | — | — | may train on prompts |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | logged-upstream | 256K | 66K | — | — | — | — | — | — | — | may train on prompts |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
+| `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
+| `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `openrouter/free` | router | router | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
-| `prime-intellect/intellect-4:free` | chat | standard | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
-| `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
-| `scaledown/toolcall-fast:free` | chat | standard | 100K | 90K | — | — | — | — | — | — | — | tool-only; may train on prompts; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
-| `scaledown/toolcall:free` | chat | standard | 1M | 900K | — | — | — | — | — | — | — | tool-only; may train on prompts; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
+| `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
+| `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
+| `scaledown/toolcall-fast:free` | chat | logged-upstream | 100K | 90K | — | — | — | — | — | — | — | tool-only; may train on prompts; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
+| `scaledown/toolcall:free` | chat | logged-upstream | 1M | 900K | — | — | — | — | — | — | — | tool-only; may train on prompts; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `stealth/glyph-cluster` | chat | stealth | 256K | 256K | — | — | — | — | — | — | — | may train on prompts; Anonymous early-access reasoning model; prompts and outputs are retained by the provider. |
-| `upstage/solar-mini-4-5-free` | chat | standard | 524K | 131K | — | — | — | — | — | — | — | may train on prompts |
+| `upstage/solar-mini-4-5-free` | chat | logged-upstream | 524K | 131K | — | — | — | — | — | — | — | may train on prompts |
 
 #### Revoked Tombstones (Kilo)
 
 | Model ID | Reason | Detected | Free Suffix Trap | Note |
 | --- | --- | --- | :---: | --- |
-| `baidu/ernie-5.5-flash-preview:free` | flipped_paid | 2026-12-15 | yes | Recorded in ai-personal-finance-tracker as leaving the free tier (paid counterpart: baidu/ernie-5.5-flash-preview). |
-| `inclusionai/ling-3.0-flash-fin:free` | removed_from_catalog | 2026-12-15 | yes | Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as retired from the free catalog. |
-| `inclusionai/ling-3.0-flash:free` | removed_from_catalog | 2026-12-15 | yes | Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as a retired previous default. |
-| `inclusionai/ling-3.1-flash` | flipped_paid | 2026-12-15 | no | Recorded in ai-personal-finance-tracker LEGACY_DEFAULT_MODELS as leaving the free catalog (now paid). |
-| `thinkingmachines/inkling-2-small:free` | flipped_paid | 2026-11-22 | yes | Recorded in claude-code-proxy/src/providers.ts as billing per token (isFree=false) while keeping :free suffix. |
+| `baidu/ernie-5.5-flash-preview:free` | flipped_paid | 2026-12-15 | yes | Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview). |
+| `inclusionai/ling-3.0-flash-fin:free` | removed_from_catalog | 2026-12-15 | yes | Retired from the free catalog. |
+| `inclusionai/ling-3.0-flash:free` | removed_from_catalog | 2026-12-15 | yes | Retired previous default model. |
+| `inclusionai/ling-3.1-flash` | flipped_paid | 2026-12-15 | no | Left the free catalog (now paid). |
+| `thinkingmachines/inkling-2-small:free` | flipped_paid | 2026-11-22 | yes | Billing per token (isFree=false) while keeping :free suffix. |
 
 ### Active Free Models (OpenRouter)
 
@@ -173,11 +173,11 @@ Last discovered: **2026-12-19T13:09:58.242Z** | Catalog total: **479** | Free ac
 | `liquid/lfm-3-1.7b:free` | chat | standard | 262K | 8K | — | — | — | — | — | — | — | — |
 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | standard | 256K | 66K | — | — | — | — | — | — | — | — |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | — |
-| `nvidia/nemotron-3.5-lightning:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat. |
+| `nvidia/nemotron-3.5-lightning:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | standard | 1M | 131K | — | — | — | — | — | — | — | — |
 | `openrouter/free` | router | router | 200K | — | — | — | — | — | — | — | — | Routes to an unpredictable free OpenRouter model per request. |
 | `prime-intellect/intellect-4:free` | chat | standard | 1.0M | 131K | — | — | — | — | — | — | — | — |
-| `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
+| `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `scaledown/toolcall-fast:free` | chat | standard | 100K | 90K | — | — | — | — | — | — | — | tool-only; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
 | `scaledown/toolcall:free` | chat | standard | 1M | 900K | — | — | — | — | — | — | — | tool-only; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `z-ai/glm-5.3:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | Known to require reasoning enabled (400s on reasoning: { enabled: false }). |

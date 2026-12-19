@@ -24,6 +24,15 @@ describe("openrouter adapter", () => {
 		expect(res.hasNonZeroExtraPricing).toBe(true);
 	});
 
+	test("respects explicit isFree:false on OpenRouter responses", () => {
+		const res = resolveOpenRouterFreeStatus({
+			id: "example/paid:free",
+			isFree: false,
+			pricing: { prompt: "0", completion: "0" },
+		});
+		expect(res.free).toBe(false);
+	});
+
 	test("never trusts :free suffix when pricing is missing or non-zero", () => {
 		expect(resolveOpenRouterFreeStatus({ id: "foo/bar:free" }).free).toBe(false);
 		expect(

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { emptyProfiles, PROFILE_NAMES } from "../profiles";
-import { writeJsonAtomic } from "../state";
+import { computeProfiles, PROFILE_NAMES } from "../profiles";
+import { assertSafeProviderName, writeJsonAtomic } from "../state";
 import type {
 	ActiveModelState,
 	AllProvidersOutput,
@@ -19,6 +19,13 @@ import {
 	validateProfileOutput,
 	validateProviderOutput,
 } from "../validate";
+
+export interface BuildOutputOptions {
+	nowIso?: string;
+	maxProviderAgeHours?: number;
+	allowStealthInCoding?: boolean;
+	allowTrainOnPromptsInCoding?: boolean;
+}
 
 function toPublishedModel(
 	model: ActiveModelState,
@@ -55,8 +62,17 @@ function toPublishedModel(
 	};
 }
 
-export function buildProviderOutput(state: ProviderState): ProviderOutput {
-	const profiles = state.profiles ?? emptyProfiles();
+export function buildProviderOutput(
+	state: ProviderState,
+	options: BuildOutputOptions = {},
+): ProviderOutput {
+	assertSafeProviderName(state.provider);
+	// Always recompute/expire profiles rather than trusting stored arrays verbatim.
+	const profiles = computeProfiles(state, {
+		allowStealthInCoding: options.allowStealthInCoding,
+		allowTrainOnPromptsInCoding: options.allowTrainOnPromptsInCoding,
+		nowIso: options.nowIso ?? state.lastRunAt,
+	});
 	const modelsByProfileTag = new Map<string, ProfileName[]>();
 	for (const profile of PROFILE_NAMES) {
 		for (const id of profiles[profile]) {
@@ -89,17 +105,33 @@ export function buildProviderOutput(state: ProviderState): ProviderOutput {
 
 export function buildAllProvidersOutput(
 	states: readonly ProviderState[],
+	options: BuildOutputOptions = {},
 ): AllProvidersOutput {
 	const sortedStates = [...states].sort((a, b) => a.provider.localeCompare(b.provider));
 	const providers: Record<string, ProviderOutput> = {};
 	const models: PublishedModelWithProvider[] = [];
 	const revoked: Array<RevokedEntry & { provider: string }> = [];
 	const events: ChangeEvent[] = [];
+	const staleProviders: string[] = [];
 
-	let generatedAt = "1970-01-01T00:00:00.000Z";
+	const refNowMs = options.nowIso ? Date.parse(options.nowIso) : undefined;
+	const maxAgeMs = (options.maxProviderAgeHours ?? 48) * 3_600_000;
+
+	let newestAt = "1970-01-01T00:00:00.000Z";
+	let oldestAt = sortedStates[0]?.lastRunAt ?? "1970-01-01T00:00:00.000Z";
+
 	for (const state of sortedStates) {
-		if (state.lastRunAt > generatedAt) generatedAt = state.lastRunAt;
-		const output = buildProviderOutput(state);
+		assertSafeProviderName(state.provider);
+		if (state.lastRunAt > newestAt) newestAt = state.lastRunAt;
+		if (state.lastRunAt < oldestAt) oldestAt = state.lastRunAt;
+		if (refNowMs !== undefined && Number.isFinite(refNowMs)) {
+			const ts = Date.parse(state.lastRunAt);
+			if (!Number.isFinite(ts) || refNowMs - ts > maxAgeMs) {
+				staleProviders.push(state.provider);
+			}
+		}
+
+		const output = buildProviderOutput(state, options);
 		providers[state.provider] = output;
 
 		const profileMap = new Map<string, ProfileName[]>();
@@ -140,13 +172,18 @@ export function buildAllProvidersOutput(
 	});
 
 	const probeVerifiedCount = models.filter((m) => m.probes !== null).length;
+	const uniqueFreeCount = new Set(models.map((m) => m.id)).size;
 
 	return {
 		schemaVersion: 1,
-		generatedAt,
+		// Report the conservative oldest timestamp when providers diverge in age.
+		generatedAt: sortedStates.length > 0 ? oldestAt : newestAt,
+		oldestProviderAt: sortedStates.length > 0 ? oldestAt : newestAt,
+		staleProviders,
 		summary: {
 			providerCount: sortedStates.length,
 			activeFreeCount: models.length,
+			uniqueFreeCount,
 			revokedCount: revoked.length,
 			probeVerifiedCount,
 		},
@@ -161,8 +198,10 @@ export async function emitProviderJson(
 	publicDir: string,
 	state: ProviderState,
 	emitProfiles = state.provider === "kilo",
+	options: BuildOutputOptions = {},
 ): Promise<{ providerPath: string; profilePaths: string[] }> {
-	const output = buildProviderOutput(state);
+	assertSafeProviderName(state.provider);
+	const output = buildProviderOutput(state, options);
 	assertValid(validateProviderOutput(output), `v1/${state.provider}.json`);
 	const providerPath = join(publicDir, "v1", `${state.provider}.json`);
 	await writeJsonAtomic(providerPath, output);
@@ -196,8 +235,9 @@ export async function emitProviderJson(
 export async function emitAllProvidersJson(
 	publicDir: string,
 	states: readonly ProviderState[],
+	options: BuildOutputOptions = {},
 ): Promise<{ allPath: string; output: AllProvidersOutput }> {
-	const output = buildAllProvidersOutput(states);
+	const output = buildAllProvidersOutput(states, options);
 	assertValid(validateAllProvidersOutput(output), "v1/all.json");
 	const allPath = join(publicDir, "v1", "all.json");
 	await writeJsonAtomic(allPath, output);

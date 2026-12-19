@@ -1,4 +1,4 @@
-import { sanitizeErrorMessage } from "../config";
+import { sanitizeErrorMessage, stripUrlSensitiveParts } from "../config";
 import type {
 	AdvertisedCapabilities,
 	FreeSource,
@@ -10,6 +10,19 @@ import type {
 import type { ProviderName } from "./types";
 
 const TOKEN_PRICING_KEYS: ReadonlySet<string> = new Set(["prompt", "completion"]);
+
+export const RESERVED_MODEL_IDS: ReadonlySet<string> = new Set([
+	"__proto__",
+	"constructor",
+	"prototype",
+	"toString",
+	"valueOf",
+	"hasOwnProperty",
+]);
+
+export function isReservedId(id: string): boolean {
+	return RESERVED_MODEL_IDS.has(id);
+}
 
 export function parseFiniteNumber(value: unknown): number | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
@@ -48,9 +61,29 @@ export function positiveInt(value: unknown): number | undefined {
 
 function extraPricingDisallowed(value: unknown): boolean {
 	if (value === undefined || value === null || value === "") return false;
-	// Fail closed: reject positive fees, negative sentinels (e.g. "-1" dynamic
-	// pricing), and unparseable non-empty values on any non-token pricing key.
 	return !priceIsZero(value);
+}
+
+/**
+ * Fail-closed boolean parser for privacy disclosures such as
+ * `mayTrainOnYourPrompts`: explicit `false` returns `false`, absent/null
+ * returns `undefined`, and ANY other value (`true`, `"true"`, `1`, `"yes"`,
+ * unknown strings) fails closed to `true`.
+ */
+export function parseMayTrainDisclosure(value: unknown): boolean | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (value === false) return false;
+	return true;
+}
+
+export interface FreeResolution {
+	free: boolean;
+	freeSource: FreeSource;
+	hasZeroTokenPricing: boolean;
+	hasNonZeroExtraPricing: boolean;
+	pricingPresent: boolean;
+	hasPositiveTokenPricing: boolean;
+	invalidIsFree: boolean;
 }
 
 export function inspectPricing(pricing: KiloPricingRaw | null | undefined): {
@@ -76,8 +109,6 @@ export function inspectPricing(pricing: KiloPricingRaw | null | undefined): {
 				pricing &&
 				(priceIsPositive(pricing.prompt) || priceIsPositive(pricing.completion)),
 		),
-		// Any non-zero or unparseable non-token pricing field blocks, including
-		// cache fees, dynamic "-1" sentinels, and future fields.
 		hasNonZeroExtraPricing: Boolean(
 			isPricingObject &&
 				pricing &&
@@ -115,10 +146,7 @@ export function extractAdvertisedCapabilities(
 		inputModalities,
 		outputModalities,
 		tokenizer,
-		mayTrainOnYourPrompts:
-			typeof raw.mayTrainOnYourPrompts === "boolean"
-				? raw.mayTrainOnYourPrompts
-				: undefined,
+		mayTrainOnYourPrompts: parseMayTrainDisclosure(raw.mayTrainOnYourPrompts),
 		autoRoutingModels: autoRoutingModels.length > 0 ? autoRoutingModels : undefined,
 		supportedParameters: params,
 	};
@@ -128,14 +156,7 @@ export function normalizeOpenAiCatalog(
 	provider: ProviderName,
 	json: unknown,
 	source: string,
-	resolveFree: (raw: KiloCatalogModelRaw) => {
-		free: boolean;
-		freeSource: FreeSource;
-		hasZeroTokenPricing: boolean;
-		hasNonZeroExtraPricing: boolean;
-		pricingPresent?: boolean;
-		hasPositiveTokenPricing?: boolean;
-	},
+	resolveFree: (raw: KiloCatalogModelRaw) => FreeResolution,
 ): NormalizedCatalog {
 	const rawList = Array.isArray(json)
 		? json
@@ -143,21 +164,22 @@ export function normalizeOpenAiCatalog(
 			? (json as { data: unknown[] }).data
 			: null;
 
+	const cleanSource = source.startsWith("http") ? stripUrlSensitiveParts(source) : source;
 	if (!rawList) {
 		throw new Error(
-			`Unexpected ${provider} catalog payload from ${source}: expected array or { data: [] }.`,
+			`Unexpected ${provider} catalog payload from ${cleanSource}: expected array or { data: [] }.`,
 		);
 	}
 
-	const seen = new Set<string>();
-	const entries: NormalizedCatalogEntry[] = [];
+	// Deduplicate fail-closed: if duplicate IDs appear and ANY copy is non-free,
+	// keep the non-free copy (strictest wins). Reject reserved prototype keys.
+	const byId = new Map<string, NormalizedCatalogEntry>();
 	for (const item of rawList) {
 		if (!item || typeof item !== "object") continue;
 		const raw = item as KiloCatalogModelRaw;
 		if (typeof raw.id !== "string") continue;
 		const id = raw.id.trim();
-		if (!id || seen.has(id)) continue;
-		seen.add(id);
+		if (!id || isReservedId(id)) continue;
 
 		const freeInfo = resolveFree(raw);
 		const contextLength =
@@ -166,7 +188,7 @@ export function normalizeOpenAiCatalog(
 			positiveInt(raw.top_provider?.max_completion_tokens) ??
 			positiveInt(raw.max_completion_tokens);
 
-		entries.push({
+		const candidate: NormalizedCatalogEntry = {
 			id,
 			qualifiedId: `${provider}/${id}`,
 			name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : undefined,
@@ -184,13 +206,45 @@ export function normalizeOpenAiCatalog(
 			hasNonZeroExtraPricing: freeInfo.hasNonZeroExtraPricing,
 			pricingPresent: freeInfo.pricingPresent,
 			hasPositiveTokenPricing: freeInfo.hasPositiveTokenPricing,
-		});
+			invalidIsFree: freeInfo.invalidIsFree || undefined,
+		};
+
+		const existing = byId.get(id);
+		if (!existing) {
+			byId.set(id, candidate);
+		} else if (existing.free && !candidate.free) {
+			// Strictest wins: a non-free duplicate overrides an earlier free copy,
+			// while preserving any fail-closed training disclosure.
+			const mergedMayTrain =
+				existing.advertised.mayTrainOnYourPrompts === true ||
+				candidate.advertised.mayTrainOnYourPrompts === true
+					? true
+					: candidate.advertised.mayTrainOnYourPrompts;
+			byId.set(id, {
+				...candidate,
+				advertised: {
+					...candidate.advertised,
+					mayTrainOnYourPrompts: mergedMayTrain,
+				},
+			});
+		} else if (
+			existing.advertised.mayTrainOnYourPrompts !== true &&
+			candidate.advertised.mayTrainOnYourPrompts === true
+		) {
+			byId.set(id, {
+				...existing,
+				advertised: {
+					...existing.advertised,
+					mayTrainOnYourPrompts: true,
+				},
+			});
+		}
 	}
 
 	return {
 		provider,
-		source,
-		entries,
+		source: cleanSource,
+		entries: [...byId.values()],
 	};
 }
 
@@ -206,6 +260,7 @@ export async function fetchCatalogJson(options: {
 	const timeoutMs = options.timeoutMs ?? 20_000;
 	const apiKey = options.apiKey?.trim() ?? "";
 	const secrets = apiKey ? [apiKey] : [];
+	const safeUrl = stripUrlSensitiveParts(options.url);
 
 	const send = (useXApiKey: boolean) => {
 		const headers: Record<string, string> = { Accept: "application/json" };
@@ -232,7 +287,7 @@ export async function fetchCatalogJson(options: {
 		}
 	} catch (error) {
 		throw new Error(
-			`Failed to fetch ${options.providerLabel} catalog (${options.url}): ${sanitizeErrorMessage(error, secrets)}`,
+			`Failed to fetch ${options.providerLabel} catalog (${safeUrl}): ${sanitizeErrorMessage(error, secrets)}`,
 		);
 	}
 
@@ -240,7 +295,7 @@ export async function fetchCatalogJson(options: {
 		const body = await response.text().catch(() => "");
 		const snippet = body ? ` — ${sanitizeErrorMessage(body, secrets, 160)}` : "";
 		throw new Error(
-			`HTTP ${response.status} from ${options.providerLabel} catalog (${options.url})${snippet}`,
+			`HTTP ${response.status} from ${options.providerLabel} catalog (${safeUrl})${snippet}`,
 		);
 	}
 
@@ -248,7 +303,7 @@ export async function fetchCatalogJson(options: {
 		return await response.json();
 	} catch (error) {
 		throw new Error(
-			`Invalid JSON from ${options.providerLabel} catalog (${options.url}): ${sanitizeErrorMessage(error, secrets)}`,
+			`Invalid JSON from ${options.providerLabel} catalog (${safeUrl}): ${sanitizeErrorMessage(error, secrets)}`,
 		);
 	}
 }

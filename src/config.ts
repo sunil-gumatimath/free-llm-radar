@@ -10,10 +10,16 @@ export interface RadarConfig {
 	openrouterApiKey: string;
 	providers: ProviderName[];
 	minCatalogRatio: number;
+	minFreeRatio: number;
+	minFreeCount: number;
+	allowFreeCollapse: boolean;
+	maxProviderAgeHours: number;
 	fetchTimeoutMs: number;
 	probeTimeoutMs: number;
 	probeConcurrency: number;
 	probeFreshHours: number;
+	probeMaxRequests: number;
+	probeMaxDurationMs: number;
 	allowStealthInCoding: boolean;
 	allowTrainOnPromptsInCoding: boolean;
 	probeModels: string[];
@@ -42,6 +48,30 @@ const VALID_COMMANDS = new Set<RadarCommand>([
 	"run",
 ]);
 
+const BOOLEAN_FLAGS = new Set([
+	"dry-run",
+	"allow-stealth",
+	"allow-train-on-prompts",
+	"allow-free-collapse",
+]);
+
+const VALUE_FLAGS = new Set([
+	"base-url",
+	"providers",
+	"min-catalog-ratio",
+	"min-free-ratio",
+	"min-free-count",
+	"max-provider-age-hours",
+	"concurrency",
+	"skip-fresh-hours",
+	"max-requests",
+	"models",
+	"data-dir",
+	"public-dir",
+	"readme-path",
+	"feed-url",
+]);
+
 const VALID_PROVIDERS = new Set<ProviderName>(["kilo", "openrouter"]);
 
 const TRUTHY = new Set(["1", "true", "yes", "y", "on"]);
@@ -60,10 +90,6 @@ function envBool(env: Env, key: string, fallback = false): boolean {
 	return fallback;
 }
 
-/**
- * Parse a finite number inside [min, max], failing closed to `fallback` on
- * empty, NaN, or out-of-range input.
- */
 function envRatio(env: Env, key: string, fallback: number, min = 0, max = 1): number {
 	const raw = env[key]?.trim();
 	if (!raw) return fallback;
@@ -97,38 +123,117 @@ function envInt(
 	return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback;
 }
 
-function parseArgValue(argv: readonly string[], name: string): string | undefined {
-	const prefix = `--${name}=`;
-	for (const arg of argv) {
-		if (arg.startsWith(prefix)) {
-			const value = arg.slice(prefix.length).trim();
-			return value || undefined;
-		}
+function isLoopbackHostname(hostname: string): boolean {
+	const bare = hostname
+		.replace(/^\[|\]$/g, "")
+		.trim()
+		.toLowerCase();
+	return (
+		bare === "localhost" ||
+		bare === "::1" ||
+		bare === "0:0:0:0:0:0:0:1" ||
+		/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(bare) ||
+		bare === "::ffff:127.0.0.1"
+	);
+}
+
+/** Remove userinfo, query string, and fragment before logging or publishing URLs. */
+export function stripUrlSensitiveParts(value: string): string {
+	try {
+		const parsed = new URL(value);
+		parsed.username = "";
+		parsed.password = "";
+		parsed.search = "";
+		parsed.hash = "";
+		return parsed.toString().replace(/\/+$/, "");
+	} catch {
+		return "[invalid-url]";
 	}
-	return undefined;
 }
 
-function hasFlag(argv: readonly string[], name: string): boolean {
-	return argv.includes(`--${name}`);
-}
-
-function normalizeUrl(url: string): string {
-	return url.replace(/\/+$/, "");
-}
-
-function validateHttpUrl(value: string, label: string): string {
+function validateServiceUrl(value: string, label: string): string {
 	let parsed: URL;
 	try {
 		parsed = new URL(value);
 	} catch {
-		throw new Error(`Invalid ${label}: "${value}"`);
+		throw new Error(`Invalid ${label}: "${stripUrlSensitiveParts(value)}"`);
 	}
 	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
 		throw new Error(
-			`Invalid ${label} protocol "${parsed.protocol}" (expected http/https)`,
+			`Invalid ${label} protocol "${parsed.protocol}" (expected https; http allowed on localhost only)`,
 		);
 	}
-	return normalizeUrl(value);
+	if (parsed.protocol === "http:" && !isLoopbackHostname(parsed.hostname)) {
+		throw new Error(
+			`Insecure http: URL rejected for ${label} ("${parsed.hostname}"). Use https:// (http:// is allowed for loopback only).`,
+		);
+	}
+	if (parsed.username || parsed.password) {
+		throw new Error(`Credentials in URL are not allowed for ${label}.`);
+	}
+	if (parsed.search || parsed.hash) {
+		throw new Error(`Query strings and fragments are not allowed in ${label}.`);
+	}
+	return parsed.toString().replace(/\/+$/, "");
+}
+
+function parseStrictFlags(argv: readonly string[]): {
+	positionals: string[];
+	bools: Map<string, boolean>;
+	values: Map<string, string>;
+} {
+	const positionals: string[] = [];
+	const bools = new Map<string, boolean>();
+	const values = new Map<string, string>();
+
+	for (const arg of argv) {
+		if (!arg.startsWith("-")) {
+			positionals.push(arg);
+			continue;
+		}
+		if (!arg.startsWith("--") || arg === "--") {
+			throw new Error(`Unknown CLI flag "${arg}".`);
+		}
+		const eqIdx = arg.indexOf("=");
+		const name = eqIdx === -1 ? arg.slice(2) : arg.slice(2, eqIdx);
+		const rawVal = eqIdx === -1 ? undefined : arg.slice(eqIdx + 1);
+
+		if (BOOLEAN_FLAGS.has(name)) {
+			if (rawVal === undefined) {
+				bools.set(name, true);
+			} else {
+				const norm = rawVal.trim().toLowerCase();
+				if (TRUTHY.has(norm)) bools.set(name, true);
+				else if (FALSY.has(norm)) bools.set(name, false);
+				else {
+					throw new Error(
+						`Invalid boolean value "${rawVal}" for flag "--${name}". Expected true/false.`,
+					);
+				}
+			}
+			continue;
+		}
+
+		if (VALUE_FLAGS.has(name)) {
+			if (rawVal === undefined || rawVal.trim() === "") {
+				throw new Error(`Flag "--${name}" requires a non-empty value (--${name}=...).`);
+			}
+			values.set(name, rawVal.trim());
+			continue;
+		}
+
+		throw new Error(`Unknown CLI flag "--${name}".`);
+	}
+
+	return { positionals, bools, values };
+}
+
+function parseStrictNumber(raw: string, label: string, min: number, max: number): number {
+	const n = Number(raw);
+	if (!Number.isFinite(n) || n < min || n > max) {
+		throw new Error(`Invalid ${label} "${raw}": expected number in [${min}, ${max}].`);
+	}
+	return n;
 }
 
 export function loadConfig(
@@ -136,8 +241,10 @@ export function loadConfig(
 	argv: readonly string[] = [],
 	defaultProbeFreshHours = 0,
 ): RadarConfig {
+	const { bools, values } = parseStrictFlags(argv);
+
 	const baseUrlRaw =
-		parseArgValue(argv, "base-url") ??
+		values.get("base-url") ??
 		envStr(env, "KILO_BASE_URL", "https://api.kilo.ai/api/gateway");
 	const openrouterBaseUrlRaw = envStr(
 		env,
@@ -145,7 +252,7 @@ export function loadConfig(
 		"https://openrouter.ai/api/v1",
 	);
 	const providersRaw =
-		parseArgValue(argv, "providers") ?? envStr(env, "RADAR_PROVIDERS", "kilo,openrouter");
+		values.get("providers") ?? envStr(env, "RADAR_PROVIDERS", "kilo,openrouter");
 	const providers: ProviderName[] = [];
 	for (const part of providersRaw.split(",")) {
 		const normalized = part.trim().toLowerCase();
@@ -161,42 +268,66 @@ export function loadConfig(
 	if (providers.length === 0) {
 		throw new Error("At least one provider must be configured (kilo, openrouter).");
 	}
-	const minRatioRaw = parseArgValue(argv, "min-catalog-ratio");
+
+	const minRatioRaw = values.get("min-catalog-ratio");
 	const minCatalogRatio =
 		minRatioRaw !== undefined
-			? envRatio({ RATIO: minRatioRaw }, "RATIO", 0.5, 0.05, 1)
+			? parseStrictNumber(minRatioRaw, "--min-catalog-ratio", 0.05, 1)
 			: envRatio(env, "RADAR_MIN_CATALOG_RATIO", 0.5, 0.05, 1);
 
-	const concurrencyRaw = parseArgValue(argv, "concurrency");
+	const minFreeRatioRaw = values.get("min-free-ratio");
+	const minFreeRatio =
+		minFreeRatioRaw !== undefined
+			? parseStrictNumber(minFreeRatioRaw, "--min-free-ratio", 0, 1)
+			: envRatio(env, "RADAR_MIN_FREE_RATIO", 0.5, 0, 1);
+
+	const minFreeCountRaw = values.get("min-free-count");
+	const minFreeCount =
+		minFreeCountRaw !== undefined
+			? Math.floor(parseStrictNumber(minFreeCountRaw, "--min-free-count", 0, 10_000))
+			: envInt(env, "RADAR_MIN_FREE_COUNT", 1, 0, 10_000);
+
+	const maxAgeRaw = values.get("max-provider-age-hours");
+	const maxProviderAgeHours =
+		maxAgeRaw !== undefined
+			? parseStrictNumber(maxAgeRaw, "--max-provider-age-hours", 1, 720)
+			: envNumber(env, "RADAR_MAX_PROVIDER_AGE_HOURS", 48, 1, 720);
+
+	const concurrencyRaw = values.get("concurrency");
 	const probeConcurrency =
 		concurrencyRaw !== undefined
-			? envInt({ C: concurrencyRaw }, "C", 2, 1, 4)
+			? Math.floor(parseStrictNumber(concurrencyRaw, "--concurrency", 1, 4))
 			: envInt(env, "RADAR_PROBE_CONCURRENCY", 2, 1, 4);
 
-	const freshHoursRaw = parseArgValue(argv, "skip-fresh-hours");
+	const freshHoursRaw = values.get("skip-fresh-hours");
 	const probeFreshHours =
 		freshHoursRaw !== undefined
-			? envNumber({ H: freshHoursRaw }, "H", defaultProbeFreshHours, 0, 168)
+			? parseStrictNumber(freshHoursRaw, "--skip-fresh-hours", 0, 168)
 			: envNumber(env, "RADAR_PROBE_FRESH_HOURS", defaultProbeFreshHours, 0, 168);
 
-	const probeModelsRaw =
-		parseArgValue(argv, "models") ?? envStr(env, "RADAR_PROBE_MODELS", "");
+	const maxRequestsRaw = values.get("max-requests");
+	const probeMaxRequests =
+		maxRequestsRaw !== undefined
+			? Math.floor(parseStrictNumber(maxRequestsRaw, "--max-requests", 0, 1000))
+			: envInt(env, "RADAR_PROBE_MAX_REQUESTS", 150, 0, 1000);
+
+	const probeModelsRaw = values.get("models") ?? envStr(env, "RADAR_PROBE_MODELS", "");
 	const probeModels = probeModelsRaw
 		.split(",")
 		.map((s) => s.trim())
 		.filter(Boolean);
 
 	const dataDir = resolve(
-		parseArgValue(argv, "data-dir") ?? envStr(env, "RADAR_DATA_DIR", "data"),
+		values.get("data-dir") ?? envStr(env, "RADAR_DATA_DIR", "data"),
 	);
 	const publicDir = resolve(
-		parseArgValue(argv, "public-dir") ?? envStr(env, "RADAR_PUBLIC_DIR", "public"),
+		values.get("public-dir") ?? envStr(env, "RADAR_PUBLIC_DIR", "public"),
 	);
 	const readmePath = resolve(
-		parseArgValue(argv, "readme-path") ?? envStr(env, "RADAR_README_PATH", "README.md"),
+		values.get("readme-path") ?? envStr(env, "RADAR_README_PATH", "README.md"),
 	);
-	const feedSiteUrl = validateHttpUrl(
-		parseArgValue(argv, "feed-url") ??
+	const feedSiteUrl = validateServiceUrl(
+		values.get("feed-url") ??
 			envStr(
 				env,
 				"RADAR_FEED_SITE_URL",
@@ -206,20 +337,34 @@ export function loadConfig(
 	);
 
 	return {
-		kiloBaseUrl: validateHttpUrl(baseUrlRaw, "KILO_BASE_URL"),
+		kiloBaseUrl: validateServiceUrl(baseUrlRaw, "KILO_BASE_URL"),
 		kiloApiKey: envStr(env, "KILO_API_KEY", ""),
-		openrouterBaseUrl: validateHttpUrl(openrouterBaseUrlRaw, "OPENROUTER_BASE_URL"),
+		openrouterBaseUrl: validateServiceUrl(openrouterBaseUrlRaw, "OPENROUTER_BASE_URL"),
 		openrouterApiKey: envStr(env, "OPENROUTER_API_KEY", ""),
 		providers,
 		minCatalogRatio,
+		minFreeRatio,
+		minFreeCount,
+		allowFreeCollapse:
+			bools.get("allow-free-collapse") ??
+			envBool(env, "RADAR_ALLOW_FREE_COLLAPSE", false),
+		maxProviderAgeHours,
 		fetchTimeoutMs: envInt(env, "RADAR_FETCH_TIMEOUT_MS", 20_000, 1_000),
 		probeTimeoutMs: envInt(env, "RADAR_PROBE_TIMEOUT_MS", 20_000, 1_000, 60_000),
 		probeConcurrency,
 		probeFreshHours,
+		probeMaxRequests,
+		probeMaxDurationMs: envInt(
+			env,
+			"RADAR_PROBE_MAX_DURATION_MS",
+			300_000,
+			5_000,
+			1_800_000,
+		),
 		allowStealthInCoding:
-			hasFlag(argv, "allow-stealth") || envBool(env, "RADAR_ALLOW_STEALTH_CODING", false),
+			bools.get("allow-stealth") ?? envBool(env, "RADAR_ALLOW_STEALTH_CODING", false),
 		allowTrainOnPromptsInCoding:
-			hasFlag(argv, "allow-train-on-prompts") ||
+			bools.get("allow-train-on-prompts") ??
 			envBool(env, "RADAR_ALLOW_TRAIN_CODING", false),
 		probeModels,
 		dataDir,
@@ -228,7 +373,7 @@ export function loadConfig(
 		feedSiteUrl,
 		historyRetentionDays: envInt(env, "RADAR_HISTORY_RETENTION_DAYS", 30, 1),
 		maxEvents: envInt(env, "RADAR_MAX_EVENTS", 200, 10),
-		dryRun: hasFlag(argv, "dry-run"),
+		dryRun: bools.get("dry-run") ?? false,
 	};
 }
 
@@ -236,7 +381,13 @@ export function parseCli(
 	argv: readonly string[] = Bun.argv.slice(2),
 	env: Env = Bun.env,
 ): ParsedCli {
-	const firstPositional = argv.find((arg) => !arg.startsWith("-"));
+	const { positionals } = parseStrictFlags(argv);
+	if (positionals.length > 1) {
+		throw new Error(
+			`Unexpected extra argument "${positionals[1]}". Expected at most one command.`,
+		);
+	}
+	const firstPositional = positionals[0];
 	const candidate = (firstPositional ?? "discover").toLowerCase();
 	if (!VALID_COMMANDS.has(candidate as RadarCommand)) {
 		throw new Error(

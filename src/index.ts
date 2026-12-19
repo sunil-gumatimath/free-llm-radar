@@ -1,10 +1,15 @@
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readdir, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { kiloAdapter } from "./adapters/kilo";
 import { openrouterAdapter } from "./adapters/openrouter";
 import type { ProviderAdapter, ProviderName } from "./adapters/types";
-import { parseCli, type RadarConfig, sanitizeErrorMessage } from "./config";
-import { computeConsumerDrift, reconcileCatalog } from "./diff";
+import {
+	parseCli,
+	type RadarConfig,
+	sanitizeErrorMessage,
+	stripUrlSensitiveParts,
+} from "./config";
+import { computeConsumerDrift, reclassifyProviderState, reconcileCatalog } from "./diff";
 import { recordProbeSample } from "./health";
 import { createProbeClient } from "./probes/client";
 import { runLiveProbes } from "./probes/runner";
@@ -19,6 +24,7 @@ import {
 	loadState,
 	loadTrackedConsumers,
 	readJsonFile,
+	replaceDirectoryAtomic,
 	saveHistorySnapshot,
 	saveState,
 } from "./state";
@@ -39,6 +45,15 @@ const ADAPTERS: Record<ProviderName, ProviderAdapter> = {
 	kilo: kiloAdapter,
 	openrouter: openrouterAdapter,
 };
+
+function isEnoent(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		(error as { code?: string }).code === "ENOENT"
+	);
+}
 
 function providerCredentials(
 	provider: ProviderName,
@@ -132,31 +147,55 @@ async function emitAllArtifacts(
 	readmePath: string,
 	feedSiteUrl: string,
 	providerStates: readonly ProviderState[],
+	config: RadarConfig,
+	nowIso: string,
 ): Promise<void> {
-	const emitted: string[] = [];
-	for (const providerState of providerStates) {
-		const { providerPath, profilePaths } = await emitProviderJson(
-			publicDir,
-			providerState,
-			providerState.provider === "kilo",
-		);
-		emitted.push(providerPath, ...profilePaths);
-	}
-	const { allPath, output: allOutput } = await emitAllProvidersJson(
-		publicDir,
-		providerStates,
-	);
-	emitted.push(allPath);
-	emitted.push(await emitRssFeed(publicDir, providerStates, { siteUrl: feedSiteUrl }));
-	emitted.push(...(await emitBadges(publicDir, allOutput)));
-	emitted.push(await emitStatusPage(publicDir, allOutput));
-	await updateReadmeTable(readmePath, providerStates);
-	emitted.push(readmePath);
+	// Stage every generated file in a sibling directory, validate the complete
+	// set, then atomically swap into place so mid-emit failures never produce
+	// mixed-generation artifacts or leave orphan provider files behind.
+	const stageDir = join(dirname(publicDir), `.public-stage-${process.pid}-${Date.now()}`);
+	await mkdir(stageDir, { recursive: true });
+	const buildOptions = {
+		nowIso,
+		maxProviderAgeHours: config.maxProviderAgeHours,
+		allowStealthInCoding: config.allowStealthInCoding,
+		allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
+	};
 
-	console.log("\nArtifacts updated:");
-	for (const filePath of emitted) {
-		console.log(`  - ${filePath}`);
+	const emitted: string[] = [];
+	try {
+		for (const providerState of providerStates) {
+			const { providerPath, profilePaths } = await emitProviderJson(
+				stageDir,
+				providerState,
+				providerState.provider === "kilo",
+				buildOptions,
+			);
+			emitted.push(providerPath, ...profilePaths);
+		}
+		const { allPath, output: allOutput } = await emitAllProvidersJson(
+			stageDir,
+			providerStates,
+			buildOptions,
+		);
+		emitted.push(allPath);
+		emitted.push(await emitRssFeed(stageDir, providerStates, { siteUrl: feedSiteUrl }));
+		emitted.push(...(await emitBadges(stageDir, allOutput)));
+		emitted.push(await emitStatusPage(stageDir, allOutput));
+
+		await validatePublishedOutputs(stageDir);
+		await replaceDirectoryAtomic(stageDir, publicDir);
+	} catch (error) {
+		await rm(stageDir, { recursive: true, force: true }).catch(() => {});
+		throw error;
 	}
+
+	await updateReadmeTable(readmePath, providerStates);
+	console.log("\nArtifacts updated (staged, validated, and swapped atomically):");
+	for (const filePath of emitted) {
+		console.log(`  - ${filePath.replace(stageDir, publicDir)}`);
+	}
+	console.log(`  - ${readmePath}`);
 }
 
 async function applyProbes(
@@ -188,7 +227,7 @@ async function applyProbes(
 	});
 
 	console.log(
-		`  Running double-gated live probes for ${adapter.name} (concurrency=${config.probeConcurrency}, timeout=${config.probeTimeoutMs}ms, skipFreshHours=${config.probeFreshHours})...`,
+		`  Running double-gated live probes for ${adapter.name} (concurrency=${config.probeConcurrency}, timeout=${config.probeTimeoutMs}ms, skipFreshHours=${config.probeFreshHours}, maxRequests=${config.probeMaxRequests})...`,
 	);
 	const { snapshots, skipped, incompleteIds, aborted, abortReason } = await runLiveProbes(
 		{
@@ -199,6 +238,8 @@ async function applyProbes(
 			concurrency: config.probeConcurrency,
 			skipFreshHours: config.probeFreshHours,
 			onlyModelIds: config.probeModels,
+			maxRequests: config.probeMaxRequests,
+			maxDurationMs: config.probeMaxDurationMs,
 		},
 	);
 
@@ -234,37 +275,50 @@ async function applyProbes(
 	return probedIds;
 }
 
-async function validatePublishedOutputs(publicDir: string): Promise<void> {
+export async function validatePublishedOutputs(publicDir: string): Promise<number> {
 	const v1Dir = join(publicDir, "v1");
 	const entries = await readdir(v1Dir);
-	let checked = 0;
+	const jsonFiles = entries.filter((f) => f.endsWith(".json")).sort();
+	if (jsonFiles.length === 0) {
+		throw new Error(`No JSON artifacts found under ${v1Dir}.`);
+	}
+	if (!jsonFiles.includes("all.json")) {
+		throw new Error(`Missing required v1/all.json under ${v1Dir}.`);
+	}
 
-	for (const file of entries.sort()) {
-		if (!file.endsWith(".json")) continue;
+	let checked = 0;
+	let providerFiles = 0;
+	for (const file of jsonFiles) {
 		const fullPath = join(v1Dir, file);
 		const json = await readJsonFile<unknown>(fullPath);
 		if (file === "all.json") {
 			assertValid(validateAllProvidersOutput(json), `v1/${file}`);
 		} else {
 			assertValid(validateProviderOutput(json), `v1/${file}`);
+			providerFiles += 1;
 		}
 		checked += 1;
 	}
+	if (providerFiles === 0) {
+		throw new Error(`No provider JSON artifacts found under ${v1Dir}.`);
+	}
 
 	const profilesDir = join(v1Dir, "profiles");
+	let profileFiles: string[] = [];
 	try {
-		const profileFiles = await readdir(profilesDir);
-		for (const file of profileFiles.sort()) {
-			if (!file.endsWith(".json")) continue;
-			const json = await readJsonFile<unknown>(join(profilesDir, file));
-			assertValid(validateProfileOutput(json), `v1/profiles/${file}`);
-			checked += 1;
-		}
-	} catch {
-		// Profiles directory is optional if not yet emitted.
+		profileFiles = await readdir(profilesDir);
+	} catch (error) {
+		if (!isEnoent(error)) throw error;
+	}
+	for (const file of profileFiles.sort()) {
+		if (!file.endsWith(".json")) continue;
+		const json = await readJsonFile<unknown>(join(profilesDir, file));
+		assertValid(validateProfileOutput(json), `v1/profiles/${file}`);
+		checked += 1;
 	}
 
 	console.log(`Validated ${checked} JSON artifacts under ${v1Dir}.`);
+	return checked;
 }
 
 async function main(): Promise<void> {
@@ -278,14 +332,21 @@ async function main(): Promise<void> {
 	const state = await loadState(config.dataDir);
 	const overrides = await loadOverrides(config.dataDir);
 	const trackedConsumers = await loadTrackedConsumers(config.dataDir);
+	const runNowIso = new Date().toISOString();
 
 	if (command === "discover" || command === "run") {
-		const historyPaths: string[] = [];
+		const pendingHistory: Array<{
+			state: ProviderState;
+			newEvents: ChangeEvent[];
+		}> = [];
+		const nextStates: ProviderState[] = [];
 
 		for (const providerName of config.providers) {
 			const adapter = ADAPTERS[providerName];
 			const { baseUrl, apiKey } = providerCredentials(providerName, config);
-			console.log(`\nFetching ${adapter.name} catalog: ${baseUrl}/models`);
+			console.log(
+				`\nFetching ${adapter.name} catalog: ${stripUrlSensitiveParts(`${baseUrl}/models`)}`,
+			);
 			const catalog = await adapter.fetchCatalog({
 				baseUrl,
 				apiKey,
@@ -300,6 +361,9 @@ async function main(): Promise<void> {
 				overrides,
 				nowIso,
 				minCatalogRatio: config.minCatalogRatio,
+				minFreeRatio: config.minFreeRatio,
+				minFreeCount: config.minFreeCount,
+				allowFreeCollapse: config.allowFreeCollapse,
 				maxEvents: config.maxEvents,
 			});
 
@@ -315,7 +379,7 @@ async function main(): Promise<void> {
 			);
 			printEvents(`New events (${providerName})`, newEvents);
 
-			if (command === "run") {
+			if (command === "run" && !config.dryRun) {
 				await applyProbes(
 					adapter,
 					nextProviderState,
@@ -326,6 +390,9 @@ async function main(): Promise<void> {
 					nowIso,
 				);
 			} else {
+				if (command === "run" && config.dryRun) {
+					console.log(`  Dry run enabled — skipping live probes for ${adapter.name}.`);
+				}
 				nextProviderState.profiles = computeProfiles(nextProviderState, {
 					allowStealthInCoding: config.allowStealthInCoding,
 					allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
@@ -341,39 +408,48 @@ async function main(): Promise<void> {
 			printConsumerDrift(driftReports);
 
 			state.providers[providerName] = nextProviderState;
-			if (!config.dryRun) {
-				historyPaths.push(
-					await saveHistorySnapshot(
-						config.dataDir,
-						nextProviderState,
-						newEvents,
-						config.historyRetentionDays,
-					),
-				);
-			}
+			nextStates.push(nextProviderState);
+			pendingHistory.push({ state: nextProviderState, newEvents });
 		}
 
 		if (config.dryRun) {
-			console.log("\nDry run enabled — no files written.");
+			console.log("\nDry run enabled — no probes executed and no files written.");
 			return;
 		}
 
+		// Save state FIRST, emit staged+validated public/, then append history snapshots.
 		await saveState(config.dataDir, state);
 		await emitAllArtifacts(
 			config.publicDir,
 			config.readmePath,
 			config.feedSiteUrl,
-			Object.values(state.providers),
+			nextStates,
+			config,
+			runNowIso,
 		);
-		for (const hp of historyPaths) {
+		for (const item of pendingHistory) {
+			const hp = await saveHistorySnapshot(
+				config.dataDir,
+				item.state,
+				item.newEvents,
+				config.historyRetentionDays,
+			);
 			console.log(`  - ${hp}`);
 		}
 		return;
 	}
 
 	if (command === "probe") {
+		if (config.dryRun) {
+			console.log("Dry run enabled — skipping live probes and all file writes.");
+			return;
+		}
+
 		let anyProbed = false;
-		const historyPaths: string[] = [];
+		const pendingHistory: Array<{
+			state: ProviderState;
+			newEvents: ChangeEvent[];
+		}> = [];
 
 		for (const providerName of config.providers) {
 			const adapter = ADAPTERS[providerName];
@@ -386,7 +462,7 @@ async function main(): Promise<void> {
 			}
 			const previous = state.providers[providerName] ?? null;
 			console.log(
-				`Fetching live ${adapter.name} catalog for cost gate: ${baseUrl}/models`,
+				`Fetching live ${adapter.name} catalog for cost gate: ${stripUrlSensitiveParts(`${baseUrl}/models`)}`,
 			);
 			const catalog = await adapter.fetchCatalog({
 				baseUrl,
@@ -400,6 +476,9 @@ async function main(): Promise<void> {
 				overrides,
 				nowIso,
 				minCatalogRatio: config.minCatalogRatio,
+				minFreeRatio: config.minFreeRatio,
+				minFreeCount: config.minFreeCount,
+				allowFreeCollapse: config.allowFreeCollapse,
 				maxEvents: config.maxEvents,
 			});
 			const catalogById = new Map(catalog.entries.map((entry) => [entry.id, entry]));
@@ -413,44 +492,49 @@ async function main(): Promise<void> {
 				nowIso,
 			);
 			state.providers[providerName] = nextProviderState;
+			pendingHistory.push({ state: nextProviderState, newEvents });
 			anyProbed = true;
-			if (!config.dryRun) {
-				historyPaths.push(
-					await saveHistorySnapshot(
-						config.dataDir,
-						nextProviderState,
-						newEvents,
-						config.historyRetentionDays,
-					),
-				);
-			}
 		}
 
-		if (!anyProbed || config.dryRun) {
-			if (config.dryRun) console.log("\nDry run enabled — no files written.");
-			return;
-		}
+		if (!anyProbed) return;
+
+		const emitStates = config.providers
+			.map((name) => state.providers[name])
+			.filter((s): s is ProviderState => s !== undefined);
 
 		await saveState(config.dataDir, state);
 		await emitAllArtifacts(
 			config.publicDir,
 			config.readmePath,
 			config.feedSiteUrl,
-			Object.values(state.providers),
+			emitStates,
+			config,
+			runNowIso,
 		);
-		for (const hp of historyPaths) console.log(`  - ${hp}`);
+		for (const item of pendingHistory) {
+			const hp = await saveHistorySnapshot(
+				config.dataDir,
+				item.state,
+				item.newEvents,
+				config.historyRetentionDays,
+			);
+			console.log(`  - ${hp}`);
+		}
 		return;
 	}
 
-	const providerStates = Object.values(state.providers);
-	if (providerStates.length === 0) {
+	const configuredStates = config.providers
+		.map((name) => state.providers[name])
+		.filter((s): s is ProviderState => s !== undefined);
+
+	if (configuredStates.length === 0) {
 		throw new Error(
-			`No persisted provider state found in ${config.dataDir}/state.json. Run "bun run radar:discover" first.`,
+			`No persisted provider state found for [${config.providers.join(", ")}] in ${config.dataDir}/state.json. Run "bun run radar:discover" first.`,
 		);
 	}
 
 	if (command === "diff") {
-		for (const providerState of providerStates.sort((a, b) =>
+		for (const providerState of configuredStates.sort((a, b) =>
 			a.provider.localeCompare(b.provider),
 		)) {
 			console.log(
@@ -463,26 +547,56 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// command === "build"
-	for (const providerState of providerStates) {
-		providerState.profiles = computeProfiles(providerState, {
+	// command === "build": reclassify active models from overrides + current rules
+	// so stale privacy tiers/kinds/tags are never re-published unchanged.
+	let totalReclassified = 0;
+	const rebuiltStates: ProviderState[] = [];
+	for (const providerState of configuredStates) {
+		const { state: reclassified, changed } = reclassifyProviderState(
+			providerState,
+			overrides,
+		);
+		totalReclassified += changed;
+		reclassified.profiles = computeProfiles(reclassified, {
 			allowStealthInCoding: config.allowStealthInCoding,
 			allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
-			nowIso: new Date().toISOString(),
+			nowIso: reclassified.lastRunAt,
 		});
+		state.providers[reclassified.provider] = reclassified;
+		rebuiltStates.push(reclassified);
+	}
+	if (totalReclassified > 0) {
+		console.log(
+			`Reclassified ${totalReclassified} persisted model(s) under current rules.`,
+		);
+	}
+	if (config.dryRun) {
+		console.log("Dry run enabled — no files written.");
+		return;
+	}
+	if (totalReclassified > 0) {
+		await saveState(config.dataDir, state);
+	}
+	let latestIso = rebuiltStates[0].lastRunAt;
+	for (const s of rebuiltStates) {
+		if (s.lastRunAt > latestIso) latestIso = s.lastRunAt;
 	}
 	await emitAllArtifacts(
 		config.publicDir,
 		config.readmePath,
 		config.feedSiteUrl,
-		providerStates,
+		rebuiltStates,
+		config,
+		latestIso,
 	);
 }
 
-main().catch((error) => {
-	const secrets = [Bun.env.KILO_API_KEY, Bun.env.OPENROUTER_API_KEY].filter(
-		(s): s is string => Boolean(s),
-	);
-	console.error(`Error: ${sanitizeErrorMessage(error, secrets, 500)}`);
-	process.exit(1);
-});
+if (import.meta.main) {
+	main().catch((error) => {
+		const secrets = [Bun.env.KILO_API_KEY, Bun.env.OPENROUTER_API_KEY].filter(
+			(s): s is string => Boolean(s),
+		);
+		console.error(`Error: ${sanitizeErrorMessage(error, secrets, 500)}`);
+		process.exit(1);
+	});
+}

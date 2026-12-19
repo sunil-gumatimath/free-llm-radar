@@ -22,6 +22,37 @@ describe("config", () => {
 		);
 	});
 
+	test("rejects remote http URLs, credentials, query strings, and fragments; allows loopback http", () => {
+		expect(() =>
+			loadConfig({ KILO_BASE_URL: "http://api.kilo.ai/api/gateway" }, []),
+		).toThrow(/Insecure http:/);
+		expect(() =>
+			loadConfig({ KILO_BASE_URL: "https://user:pass@api.kilo.ai/api/gateway" }, []),
+		).toThrow(/Credentials/);
+		expect(() =>
+			loadConfig({ KILO_BASE_URL: "https://api.kilo.ai/api/gateway?token=secret" }, []),
+		).toThrow(/Query strings/);
+		expect(() =>
+			loadConfig({ KILO_BASE_URL: "https://api.kilo.ai/api/gateway#frag" }, []),
+		).toThrow(/Query strings/);
+		expect(
+			loadConfig({ KILO_BASE_URL: "http://127.0.0.1:8080/v1" }, []).kiloBaseUrl,
+		).toBe("http://127.0.0.1:8080/v1");
+	});
+
+	test("rejects unknown CLI flags, bad booleans, and extra positional arguments", () => {
+		expect(() => parseCli(["discover", "--dryrun"], {})).toThrow(/Unknown CLI flag/);
+		expect(() => parseCli(["discover", "--dry-run=maybe"], {})).toThrow(
+			/Invalid boolean value/,
+		);
+		expect(parseCli(["discover", "--dry-run=true"], {}).config.dryRun).toBe(true);
+		expect(parseCli(["discover", "--dry-run=false"], {}).config.dryRun).toBe(false);
+		expect(() => parseCli(["discover", "extra"], {})).toThrow(/extra argument/i);
+		expect(() => parseCli(["run", "--max-requests=NaN"], {})).toThrow(
+			/Invalid --max-requests/,
+		);
+	});
+
 	test("parses CLI command and flags", () => {
 		const parsed = parseCli(
 			[
