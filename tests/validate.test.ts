@@ -1,7 +1,7 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 import { normalizeKiloCatalog } from "../src/adapters/kilo";
 import { reconcileCatalog } from "../src/diff";
 import { validatePublishedOutputs } from "../src/index";
@@ -113,6 +113,71 @@ describe("schema validator", () => {
 		expect(allRes.errors.some((e) => e.includes("events[0]"))).toBe(true);
 	});
 
+	test("rejects empty catalogs, training/privacy contradictions, unsafe source, and cross-file drift", async () => {
+		const valid = buildProviderOutput(state);
+
+		const emptyRes = validateProviderOutput({ ...valid, models: [] });
+		expect(emptyRes.ok).toBe(false);
+		expect(emptyRes.errors.some((e) => e.includes("must not be empty"))).toBe(true);
+
+		const badPrivacy = validateProviderOutput({
+			...valid,
+			source: "https://user:pass@kilo.test/models?token=1",
+			models: [
+				{
+					...valid.models[0],
+					privacyTier: "router",
+					advertised: { ...valid.models[0].advertised, mayTrainOnYourPrompts: true },
+				},
+			],
+		});
+		expect(badPrivacy.ok).toBe(false);
+		expect(badPrivacy.errors.some((e) => e.includes("contradicts"))).toBe(true);
+		expect(badPrivacy.errors.some((e) => e.includes(".source:"))).toBe(true);
+
+		// buildProviderOutput refuses to publish a corrupted free:false active model.
+		const mutatedState = structuredClone(state);
+		const firstKey = Object.keys(mutatedState.activeModels)[0];
+		mutatedState.activeModels[firstKey].free = false;
+		expect(() => buildProviderOutput(mutatedState)).toThrow(/non-free model/);
+
+		// validatePublishedOutputs requires profiles/ directory + all 3 profiles + cross-file consistency.
+		const dir = await mkdtemp(join(tmpdir(), "radar-validate-cross-"));
+		try {
+			const allOut = buildAllProvidersOutput([state]);
+			await mkdir(join(dir, "v1"), { recursive: true });
+			await writeFile(join(dir, "v1", "kilo.json"), JSON.stringify(valid));
+			await writeFile(join(dir, "v1", "all.json"), JSON.stringify(allOut));
+			await expect(validatePublishedOutputs(dir)).rejects.toThrow(/ENOENT|profiles/);
+
+			await mkdir(join(dir, "v1", "profiles"), { recursive: true });
+			for (const profile of ["coding-agent", "finance-json", "fast-chat"] as const) {
+				await writeFile(
+					join(dir, "v1", "profiles", `${profile}.json`),
+					JSON.stringify({
+						schemaVersion: 1,
+						provider: "kilo",
+						profile,
+						generatedAt: valid.generatedAt,
+						source: valid.source,
+						models: [],
+						entries: [],
+					}),
+				);
+			}
+			expect(await validatePublishedOutputs(dir)).toBe(5);
+
+			// Mutating v1/kilo.json without updating all.json fails cross-file check.
+			await writeFile(
+				join(dir, "v1", "kilo.json"),
+				JSON.stringify({ ...valid, catalogCount: valid.catalogCount + 1 }),
+			);
+			await expect(validatePublishedOutputs(dir)).rejects.toThrow(/Cross-file mismatch/);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
 	test("validatePublishedOutputs fails on empty v1/ and invalid profile JSON", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "radar-validate-"));
 		try {
@@ -124,6 +189,20 @@ describe("schema validator", () => {
 			await writeFile(join(dir, "v1", "kilo.json"), JSON.stringify(providerOut));
 			await writeFile(join(dir, "v1", "all.json"), JSON.stringify(allOut));
 			await mkdir(join(dir, "v1", "profiles"), { recursive: true });
+			for (const profile of ["coding-agent", "fast-chat"] as const) {
+				await writeFile(
+					join(dir, "v1", "profiles", `${profile}.json`),
+					JSON.stringify({
+						schemaVersion: 1,
+						provider: "kilo",
+						profile,
+						generatedAt: providerOut.generatedAt,
+						source: providerOut.source,
+						models: [],
+						entries: [],
+					}),
+				);
+			}
 			await writeFile(join(dir, "v1", "profiles", "finance-json.json"), "{bad json");
 
 			await expect(validatePublishedOutputs(dir)).rejects.toThrow(/Failed to read JSON/);

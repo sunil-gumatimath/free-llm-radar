@@ -1,4 +1,5 @@
 import { isReservedId } from "./adapters/shared";
+import { validateServiceUrl } from "./config";
 import { assertSafeProviderName } from "./state";
 
 const VALID_KINDS = new Set([
@@ -9,6 +10,7 @@ const VALID_KINDS = new Set([
 	"embedding",
 	"video",
 	"router",
+	"unknown",
 ]);
 const VALID_PRIVACY = new Set(["standard", "router", "stealth", "logged-upstream"]);
 const VALID_FREE_SOURCES = new Set(["isFree", "pricing"]);
@@ -46,6 +48,24 @@ function isStringArray(value: unknown): boolean {
 
 function isFiniteNonNeg(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function validateSourceField(value: unknown, path: string, errors: string[]): void {
+	if (!isNonEmptyString(value)) {
+		errors.push(`${path}: expected non-empty string`);
+		return;
+	}
+	if (/^https?:\/\//i.test(value)) {
+		try {
+			validateServiceUrl(value, path);
+		} catch (error) {
+			errors.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+		return;
+	}
+	if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^fixture:\/\//i.test(value)) {
+		errors.push(`${path}: unsafe source scheme "${value}"`);
+	}
 }
 
 function validateProbeOutcome(value: unknown, path: string, errors: string[]): void {
@@ -104,6 +124,14 @@ function validatePublishedModel(
 	}
 	if (typeof value.privacyTier !== "string" || !VALID_PRIVACY.has(value.privacyTier)) {
 		errors.push(`${path}.privacyTier: invalid value "${String(value.privacyTier)}"`);
+	} else if (
+		isRecord(value.advertised) &&
+		value.advertised.mayTrainOnYourPrompts === true &&
+		(value.privacyTier === "standard" || value.privacyTier === "router")
+	) {
+		errors.push(
+			`${path}.privacyTier: "${value.privacyTier}" contradicts advertised.mayTrainOnYourPrompts=true`,
+		);
 	}
 	if (typeof value.toolOnly !== "boolean") {
 		errors.push(`${path}.toolOnly: expected boolean`);
@@ -281,17 +309,18 @@ export function validateProviderOutput(data: unknown, prefix = "$"): ValidationR
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
 	}
-	if (!isNonEmptyString(data.source)) {
-		errors.push(`${prefix}.source: expected non-empty string`);
-	}
-	if (!isFiniteNonNeg(data.catalogCount)) {
-		errors.push(`${prefix}.catalogCount: expected non-negative number`);
+	validateSourceField(data.source, `${prefix}.source`, errors);
+	if (!isFiniteNonNeg(data.catalogCount) || data.catalogCount === 0) {
+		errors.push(`${prefix}.catalogCount: expected positive number`);
 	}
 
 	const activeIds = new Set<string>();
 	if (!Array.isArray(data.models)) {
 		errors.push(`${prefix}.models: expected array`);
 	} else {
+		if (data.models.length === 0) {
+			errors.push(`${prefix}.models: must not be empty`);
+		}
 		data.models.forEach((m, i) => {
 			const info = validatePublishedModel(
 				m,
@@ -371,6 +400,7 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
 	}
+	validateSourceField(data.source, `${prefix}.source`, errors);
 	if (!isStringArray(data.models)) {
 		errors.push(`${prefix}.models: expected string[]`);
 	}
@@ -469,6 +499,9 @@ export function validateAllProvidersOutput(
 	if (!isRecord(data.summary)) {
 		errors.push(`${prefix}.summary: expected object`);
 	} else {
+		if (providerCountActual === 0) {
+			errors.push(`${prefix}.providers: must contain at least one provider`);
+		}
 		if (data.summary.providerCount !== providerCountActual) {
 			errors.push(
 				`${prefix}.summary.providerCount: expected ${providerCountActual}, got ${String(data.summary.providerCount)}`,
@@ -496,6 +529,50 @@ export function validateAllProvidersOutput(
 			errors.push(
 				`${prefix}.summary.probeVerifiedCount: expected ${probeVerifiedActual}, got ${String(data.summary.probeVerifiedCount)}`,
 			);
+		}
+	}
+
+	if (isRecord(data.providers) && Array.isArray(data.models)) {
+		const expectedQualified = new Set<string>();
+		for (const [name, pData] of Object.entries(data.providers)) {
+			if (isRecord(pData) && Array.isArray(pData.models)) {
+				for (const m of pData.models) {
+					if (isRecord(m) && isNonEmptyString(m.id)) {
+						expectedQualified.add(`${name}/${m.id}`);
+					}
+				}
+			}
+		}
+		if (
+			expectedQualified.size !== qualifiedSeen.size ||
+			[...expectedQualified].some((q) => !qualifiedSeen.has(q))
+		) {
+			errors.push(`${prefix}.models: does not match flattened providers[*].models set`);
+		}
+	}
+
+	if (isRecord(data.providers) && Array.isArray(data.revoked)) {
+		const expectedRevoked = new Set<string>();
+		for (const [name, pData] of Object.entries(data.providers)) {
+			if (isRecord(pData) && Array.isArray(pData.revoked)) {
+				for (const r of pData.revoked) {
+					if (isRecord(r) && isNonEmptyString(r.id)) {
+						expectedRevoked.add(`${name}/${r.id}`);
+					}
+				}
+			}
+		}
+		const actualRevoked = new Set<string>();
+		for (const r of data.revoked) {
+			if (isRecord(r) && isNonEmptyString(r.provider) && isNonEmptyString(r.id)) {
+				actualRevoked.add(`${r.provider}/${r.id}`);
+			}
+		}
+		if (
+			expectedRevoked.size !== actualRevoked.size ||
+			[...expectedRevoked].some((q) => !actualRevoked.has(q))
+		) {
+			errors.push(`${prefix}.revoked: does not match flattened providers[*].revoked set`);
 		}
 	}
 

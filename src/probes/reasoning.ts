@@ -24,14 +24,18 @@ export async function probeReasoning(
 	});
 
 	const ok = disabled.ok && disabled.text.length > 0;
-	let abortStatus: number | undefined = ACCOUNT_ABORT_STATUSES.has(disabled.status)
-		? disabled.status
-		: undefined;
+	let abortStatus: number | undefined =
+		disabled.abortStatus ??
+		(disabled.status === 401 || disabled.status === 402 ? disabled.status : undefined);
 	let abortedByGuard: boolean | undefined = disabled.abortedByGuard;
+	let retryAfterMs: number | undefined = disabled.retryAfterMs;
+	let rateLimitScope: "account" | "model" | undefined = disabled.rateLimitScope;
 	const outcome: ReasoningProbeOutcome = {
 		ok,
 		status: disabled.status,
 		abortStatus,
+		...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+		...(rateLimitScope ? { rateLimitScope } : {}),
 		abortedByGuard,
 		latencyMs: disabled.latencyMs,
 		...(ok
@@ -46,6 +50,7 @@ export async function probeReasoning(
 	if (
 		options.checkEfforts &&
 		!disabled.abortedByGuard &&
+		disabled.abortStatus === undefined &&
 		!STOP_STATUSES.has(disabled.status)
 	) {
 		const supportedEfforts: string[] = [];
@@ -60,12 +65,17 @@ export async function probeReasoning(
 			if (res.ok && res.text.length > 0) {
 				supportedEfforts.push(effort);
 			}
+			if (res.retryAfterMs !== undefined) retryAfterMs = res.retryAfterMs;
+			if (res.rateLimitScope) rateLimitScope = res.rateLimitScope;
 			if (res.abortedByGuard) {
 				abortedByGuard = true;
+				if (res.abortStatus !== undefined) abortStatus = res.abortStatus;
 				break;
 			}
-			if (ACCOUNT_ABORT_STATUSES.has(res.status)) {
-				abortStatus = res.status;
+			if (res.abortStatus !== undefined || ACCOUNT_ABORT_STATUSES.has(res.status)) {
+				abortStatus =
+					res.abortStatus ??
+					(res.status === 401 || res.status === 402 ? res.status : undefined);
 				break;
 			}
 			if (res.status === 404) {
@@ -75,6 +85,8 @@ export async function probeReasoning(
 		outcome.supportedEfforts = supportedEfforts;
 		outcome.abortStatus = abortStatus;
 		outcome.abortedByGuard = abortedByGuard;
+		if (retryAfterMs !== undefined) outcome.retryAfterMs = retryAfterMs;
+		if (rateLimitScope) outcome.rateLimitScope = rateLimitScope;
 	}
 
 	return outcome;

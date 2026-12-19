@@ -368,7 +368,7 @@
           "kind": "router",
           "free": true,
           "freeSource": "isFree",
-          "privacyTier": "router",
+          "privacyTier": "logged-upstream",
           "toolOnly": false,
           "contextLength": 200000,
           "advertised": {
@@ -413,6 +413,7 @@
           },
           "notes": "Routes to an unpredictable free OpenRouter model per request.",
           "tags": [
+            "logged-upstream",
             "reasoning",
             "router",
             "structured-outputs",

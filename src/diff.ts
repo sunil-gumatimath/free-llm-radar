@@ -1,5 +1,13 @@
-import { isReservedId } from "./adapters/shared";
-import { classifyModel, looksFreeBySuffix, stripFreeSuffix } from "./classify";
+import { isReservedId, mergeDuplicateEntries } from "./adapters/shared";
+import {
+	classifyModel,
+	deriveTags,
+	looksFreeBySuffix,
+	PRIVACY_STRICTNESS,
+	resolveOverride,
+	stripFreeSuffix,
+} from "./classify";
+import { redactSecrets } from "./config";
 import { emptyProfiles } from "./profiles";
 import type {
 	ActiveModelState,
@@ -21,7 +29,9 @@ export interface ReconcileInput {
 	minCatalogRatio?: number;
 	minFreeRatio?: number;
 	minFreeCount?: number;
+	minCumulativeFreeRatio?: number;
 	allowFreeCollapse?: boolean;
+	unsafeDisableCatalogGuard?: boolean;
 	maxEvents?: number;
 }
 
@@ -34,13 +44,15 @@ export interface CatalogGuardOptions {
 	minCatalogRatio?: number;
 	minFreeRatio?: number;
 	minFreeCount?: number;
+	minCumulativeFreeRatio?: number;
 	allowFreeCollapse?: boolean;
+	unsafeDisableCatalogGuard?: boolean;
 }
 
 /**
- * Fail-loud guard: refuse empty, truncated, or wiped-out free-tier catalogs
- * so an upstream outage or pricing bug cannot wipe `state.json` or publish
- * zero free models without explicit opt-in (`allowFreeCollapse`).
+ * Fail-loud guard: refuse empty, truncated, gradually eroding, or wiped-out
+ * free-tier catalogs so an upstream outage or pricing bug cannot wipe
+ * `state.json` or publish zero free models without explicit opt-in.
  */
 export function assertCatalogHealthy(
 	catalog: NormalizedCatalog,
@@ -54,7 +66,13 @@ export function assertCatalogHealthy(
 	const minCatalogRatio = options.minCatalogRatio ?? 0.5;
 	const minFreeRatio = options.minFreeRatio ?? 0.5;
 	const minFreeCount = options.minFreeCount ?? 1;
+	const minCumulativeFreeRatio = options.minCumulativeFreeRatio ?? 0.25;
 	const allowFreeCollapse = Boolean(options.allowFreeCollapse);
+	const unsafeDisableCatalogGuard = Boolean(options.unsafeDisableCatalogGuard);
+
+	if (unsafeDisableCatalogGuard) {
+		return;
+	}
 
 	if (catalog.entries.length === 0) {
 		throw new Error(
@@ -62,7 +80,7 @@ export function assertCatalogHealthy(
 		);
 	}
 
-	if (previousState && previousState.lastCatalogCount > 0) {
+	if (previousState && previousState.lastCatalogCount > 0 && minCatalogRatio > 0) {
 		const minExpectedTotal = Math.ceil(previousState.lastCatalogCount * minCatalogRatio);
 		if (catalog.entries.length < minExpectedTotal) {
 			throw new Error(
@@ -71,22 +89,41 @@ export function assertCatalogHealthy(
 		}
 	}
 
-	if (!allowFreeCollapse && previousState) {
-		const prevFreeCount = Object.keys(previousState.activeModels).length;
+	if (!allowFreeCollapse) {
 		const nextFreeCount = catalog.entries.filter((e) => e.free).length;
-		if (prevFreeCount > 0) {
-			const ratioFloor = Math.ceil(prevFreeCount * minFreeRatio);
-			const requiredFree = Math.max(minFreeCount, ratioFloor);
-			if (nextFreeCount < requiredFree) {
-				throw new Error(
-					`Aborting ${catalog.provider} discovery: free model count collapsed from ${prevFreeCount} to ${nextFreeCount} (below floor of ${requiredFree}; pass --allow-free-collapse to override intentionally).`,
+		if (nextFreeCount < minFreeCount) {
+			throw new Error(
+				`Aborting ${catalog.provider} discovery: free model count (${nextFreeCount}) is below absolute floor of ${minFreeCount} (pass --allow-free-collapse to override intentionally).`,
+			);
+		}
+		if (previousState) {
+			const prevFreeCount = Object.keys(previousState.activeModels).length;
+			if (prevFreeCount > 0) {
+				const ratioFloor = Math.ceil(prevFreeCount * minFreeRatio);
+				const requiredFree = Math.max(minFreeCount, ratioFloor);
+				if (nextFreeCount < requiredFree) {
+					throw new Error(
+						`Aborting ${catalog.provider} discovery: free model count collapsed from ${prevFreeCount} to ${nextFreeCount} (below floor of ${requiredFree}; pass --allow-free-collapse to override intentionally).`,
+					);
+				}
+			}
+			const peakFree = Math.max(previousState.peakFreeCount ?? 0, prevFreeCount);
+			if (peakFree > 0 && minCumulativeFreeRatio > 0) {
+				const cumulativeFloor = Math.max(
+					minFreeCount,
+					Math.ceil(peakFree * minCumulativeFreeRatio),
 				);
+				if (nextFreeCount < cumulativeFloor) {
+					throw new Error(
+						`Aborting ${catalog.provider} discovery: free model count declined from peak ${peakFree} to ${nextFreeCount} (below cumulative floor of ${cumulativeFloor}; pass --allow-free-collapse to override intentionally).`,
+					);
+				}
 			}
 		}
 	}
 }
 
-/** Deduplicate fail-closed (non-free copy beats free copy) and drop reserved IDs. */
+/** Deduplicate fail-closed (most-restrictive wins) and drop reserved IDs. */
 function dedupeCatalogEntries(
 	entries: readonly NormalizedCatalogEntry[],
 ): NormalizedCatalogEntry[] {
@@ -94,11 +131,7 @@ function dedupeCatalogEntries(
 	for (const entry of entries) {
 		if (!entry.id || isReservedId(entry.id)) continue;
 		const existing = map.get(entry.id);
-		if (!existing) {
-			map.set(entry.id, entry);
-		} else if (existing.free && !entry.free) {
-			map.set(entry.id, entry);
-		}
+		map.set(entry.id, existing ? mergeDuplicateEntries(existing, entry) : entry);
 	}
 	return [...map.values()];
 }
@@ -197,7 +230,9 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		minCatalogRatio = 0.5,
 		minFreeRatio = 0.5,
 		minFreeCount = 1,
+		minCumulativeFreeRatio = 0.25,
 		allowFreeCollapse = false,
+		unsafeDisableCatalogGuard = false,
 		maxEvents = 200,
 	} = input;
 
@@ -211,7 +246,9 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		minCatalogRatio,
 		minFreeRatio,
 		minFreeCount,
+		minCumulativeFreeRatio,
 		allowFreeCollapse,
+		unsafeDisableCatalogGuard,
 	});
 
 	const provider = catalog.provider;
@@ -244,9 +281,13 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		if (entry.free) {
 			const classified = classifyModel(entry, overrides.models);
 			const prev = prevActiveMap.get(entry.id);
+			const description = entry.description
+				? redactSecrets(entry.description).slice(0, 1024)
+				: undefined;
 			const active: ActiveModelState = {
 				...classified,
 				status: "active",
+				...(description ? { description } : {}),
 				firstSeenAt: prev?.firstSeenAt ?? nowIso,
 				lastSeenAt: nowIso,
 				...(prev?.probes !== undefined ? { probes: prev.probes } : {}),
@@ -409,12 +450,28 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		"fast-chat": prevProfiles["fast-chat"].filter((id) => nextActiveMap.has(id)),
 	};
 
+	const prevFreeCount = prevActiveMap.size;
+	const nextFreeCount = nextActiveMap.size;
+	const peakCatalogCount = unsafeDisableCatalogGuard
+		? catalog.entries.length
+		: Math.max(
+				previousState?.peakCatalogCount ?? 0,
+				previousState?.lastCatalogCount ?? 0,
+				catalog.entries.length,
+			);
+	const peakFreeCount =
+		allowFreeCollapse || unsafeDisableCatalogGuard
+			? nextFreeCount
+			: Math.max(previousState?.peakFreeCount ?? 0, prevFreeCount, nextFreeCount);
+
 	return {
 		state: {
 			provider,
 			source: catalog.source,
 			lastRunAt: nowIso,
 			lastCatalogCount: catalog.entries.length,
+			peakCatalogCount,
+			peakFreeCount,
 			activeModels: mapToNullProtoRecord(nextActiveMap),
 			revoked: mapToNullProtoRecord(nextRevokedMap),
 			profiles: nextProfiles,
@@ -427,6 +484,9 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 /**
  * Reclassify persisted active models in-place (used by `radar:build` so stale
  * privacy tiers/kinds/tags from older code are never re-published unchanged).
+ *
+ * Uses persisted `description` when available and never downgrades privacyTier
+ * restrictiveness or clears an ungrounded `toolOnly` flag when description is absent.
  */
 export function reclassifyProviderState(
 	state: ProviderState,
@@ -437,11 +497,13 @@ export function reclassifyProviderState(
 
 	for (const [id, model] of Object.entries(state.activeModels)) {
 		if (isReservedId(id)) continue;
+		const override = resolveOverride(model, overrides.models);
 		const reclassified = classifyModel(
 			{
 				id: model.id,
 				qualifiedId: model.qualifiedId,
 				name: model.name,
+				description: model.description,
 				free: model.free,
 				freeSource: model.freeSource,
 				contextLength: model.contextLength,
@@ -452,11 +514,29 @@ export function reclassifyProviderState(
 			},
 			overrides.models,
 		);
-		const tagsChanged = JSON.stringify(reclassified.tags) !== JSON.stringify(model.tags);
+		const privacyTier =
+			PRIVACY_STRICTNESS[model.privacyTier] > PRIVACY_STRICTNESS[reclassified.privacyTier]
+				? model.privacyTier
+				: reclassified.privacyTier;
+		const toolOnly =
+			model.toolOnly && !model.description && override?.toolOnly !== false
+				? true
+				: reclassified.toolOnly;
+		const tags =
+			privacyTier !== reclassified.privacyTier || toolOnly !== reclassified.toolOnly
+				? deriveTags(
+						{ advertised: reclassified.advertised },
+						reclassified.kind,
+						privacyTier,
+						toolOnly,
+						override,
+					)
+				: reclassified.tags;
+		const tagsChanged = JSON.stringify(tags) !== JSON.stringify(model.tags);
 		if (
 			reclassified.kind !== model.kind ||
-			reclassified.privacyTier !== model.privacyTier ||
-			reclassified.toolOnly !== model.toolOnly ||
+			privacyTier !== model.privacyTier ||
+			toolOnly !== model.toolOnly ||
 			reclassified.notes !== model.notes ||
 			tagsChanged
 		) {
@@ -465,11 +545,14 @@ export function reclassifyProviderState(
 		nextActive.set(id, {
 			...model,
 			kind: reclassified.kind,
-			privacyTier: reclassified.privacyTier,
-			toolOnly: reclassified.toolOnly,
-			advertised: reclassified.advertised,
+			privacyTier,
+			toolOnly,
+			advertised: {
+				...reclassified.advertised,
+				toolOnlyHint: toolOnly || undefined,
+			},
 			notes: reclassified.notes,
-			tags: reclassified.tags,
+			tags,
 		});
 	}
 

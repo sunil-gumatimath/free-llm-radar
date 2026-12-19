@@ -3,8 +3,6 @@ import { sanitizeErrorMessage } from "../config";
 import type { ProbeOutcome } from "../types";
 import type { ProbeClient } from "./client";
 
-const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
-
 function crc32(data: Uint8Array): number {
 	let crc = 0xffffffff;
 	for (const byte of data) {
@@ -91,7 +89,11 @@ export async function probeVision(
 		return {
 			ok: false,
 			status: result.status,
-			abortStatus: ACCOUNT_ABORT_STATUSES.has(result.status) ? result.status : undefined,
+			abortStatus:
+				result.abortStatus ??
+				(result.status === 401 || result.status === 402 ? result.status : undefined),
+			...(result.retryAfterMs !== undefined ? { retryAfterMs: result.retryAfterMs } : {}),
+			...(result.rateLimitScope ? { rateLimitScope: result.rateLimitScope } : {}),
 			abortedByGuard: result.abortedByGuard,
 			latencyMs: result.latencyMs,
 			error: result.error,

@@ -107,4 +107,98 @@ describe("classify", () => {
 		expect(model.notes).toBe("manual override");
 		expect(model.tags).toContain("curated");
 	});
+
+	test("scopes qualified overrides per provider and blocks override privacy downgrades", () => {
+		const base = {
+			id: "openrouter/free",
+			free: true,
+			freeSource: "isFree" as const,
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: false,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["text"],
+				supportedParameters: [],
+			},
+		};
+		const overrides = {
+			"openrouter/free": { kind: "router" as const, privacyTier: "router" as const },
+			"kilo/openrouter/free": { kind: "router" as const, notes: "kilo-specific" },
+		};
+		const kilo = classifyModel(
+			{
+				...base,
+				qualifiedId: "kilo/openrouter/free",
+				advertised: { ...base.advertised, mayTrainOnYourPrompts: true },
+			},
+			overrides,
+		);
+		expect(kilo.privacyTier).toBe("logged-upstream");
+		expect(kilo.notes).toBe("kilo-specific");
+
+		const or = classifyModel(
+			{ ...base, qualifiedId: "openrouter/openrouter/free" },
+			overrides,
+		);
+		expect(or.privacyTier).toBe("router");
+
+		// Even a direct override attempting standard/router cannot mask training disclosure.
+		const forcedStandard = classifyModel(
+			{
+				...base,
+				qualifiedId: "kilo/openrouter/free",
+				advertised: { ...base.advertised, mayTrainOnYourPrompts: true },
+			},
+			{ "kilo/openrouter/free": { privacyTier: "standard" } },
+		);
+		expect(forcedStandard.privacyTier).toBe("logged-upstream");
+	});
+
+	test("handles uppercase/mixed/unknown modalities and tightened non-chat ID regexes", () => {
+		const base = {
+			qualifiedId: "kilo/x",
+			free: true,
+			freeSource: "isFree" as const,
+			hasZeroTokenPricing: true,
+			hasNonZeroExtraPricing: false,
+			advertised: {
+				tools: false,
+				vision: false,
+				inputModalities: ["text"],
+				outputModalities: ["text"],
+				supportedParameters: [],
+			},
+		};
+		expect(
+			classifyModel({
+				...base,
+				id: "vendor/clip:free",
+				advertised: { ...base.advertised, outputModalities: ["VIDEO"] },
+			}).kind,
+		).toBe("video");
+		expect(
+			classifyModel({
+				...base,
+				id: "vendor/mixed:free",
+				advertised: { ...base.advertised, outputModalities: ["text", "EMBEDDING"] },
+			}).kind,
+		).toBe("embedding");
+		expect(
+			classifyModel({
+				...base,
+				id: "vendor/mesh:free",
+				advertised: { ...base.advertised, outputModalities: ["text", "3d"] },
+			}).kind,
+		).toBe("unknown");
+		expect(classifyModel({ ...base, id: "google/veo3:free" }).kind).toBe("video");
+		expect(classifyModel({ ...base, id: "google/embeddinggemma-300m:free" }).kind).toBe(
+			"embedding",
+		);
+		expect(classifyModel({ ...base, id: "vendor/model-router-v2:free" }).kind).toBe(
+			"router",
+		);
+		expect(classifyModel({ ...base, id: "vendor/foo_router:free" }).kind).toBe("router");
+	});
 });

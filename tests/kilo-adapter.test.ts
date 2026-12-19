@@ -4,6 +4,7 @@ import {
 	normalizeKiloCatalog,
 	resolveKiloFreeStatus,
 } from "../src/adapters/kilo";
+import { fetchCatalogJson } from "../src/adapters/shared";
 import baselineFixture from "./fixtures/kilo-catalog-baseline.json";
 
 describe("kilo adapter", () => {
@@ -176,5 +177,71 @@ describe("kilo adapter", () => {
 				fetchFn: failingFetch,
 			}),
 		).rejects.toThrow(/\[REDACTED\]/);
+	});
+
+	test("blocks redirects, caps catalog response bytes, parses architecture.modality, and merges duplicates", async () => {
+		await expect(
+			fetchCatalogJson({
+				providerLabel: "Kilo",
+				url: "https://kilo.test/models",
+				apiKey: "secret-key-999",
+				fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+					expect(init?.redirect).toBe("manual");
+					return new Response(null, {
+						status: 307,
+						headers: { Location: "http://169.254.169.254/latest/meta-data" },
+					});
+				}) as unknown as typeof fetch,
+			}),
+		).rejects.toThrow(/Blocked HTTP 307 redirect/);
+
+		await expect(
+			fetchCatalogJson({
+				providerLabel: "Kilo",
+				url: "https://kilo.test/models",
+				maxBytes: 64,
+				fetchFn: (async () =>
+					new Response(JSON.stringify({ data: "x".repeat(500) }), {
+						status: 200,
+					})) as unknown as typeof fetch,
+			}),
+		).rejects.toThrow(/byte limit/i);
+
+		await expect(
+			fetchCatalogJson({
+				providerLabel: "Kilo",
+				url: "https://kilo.test/models",
+				maxBytes: Number.NaN,
+				fetchFn: (async () => new Response("{}")) as unknown as typeof fetch,
+			}),
+		).rejects.toThrow(/Invalid maxBytes/);
+
+		const merged = normalizeKiloCatalog(
+			{
+				data: [
+					{
+						id: "dup/mixed:free",
+						isFree: true,
+						pricing: { prompt: "0", completion: "0" },
+						architecture: { modality: "text->TEXT+IMAGE", output_modalities: ["text"] },
+					},
+					{
+						id: "dup/mixed:free",
+						isFree: true,
+						mayTrainOnYourPrompts: true,
+						pricing: { prompt: "0", completion: "0" },
+						architecture: { output_modalities: ["EMBEDDING"] },
+					},
+				],
+			},
+			"https://kilo.test/models",
+		);
+		expect(merged.entries.length).toBe(1);
+		expect(merged.entries[0]?.advertised.outputModalities).toEqual([
+			"embedding",
+			"image",
+			"text",
+		]);
+		expect(merged.entries[0]?.advertised.mayTrainOnYourPrompts).toBe(true);
 	});
 });

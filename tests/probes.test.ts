@@ -408,7 +408,7 @@ describe("probes", () => {
 			true,
 		);
 	});
-	test("runner skips routers, aborts sweep on 429, and enforces request budget", async () => {
+	test("runner skips routers, distinguishes account vs model 429, honors Retry-After, and enforces budget", async () => {
 		const mkState = (ids: string[]): ProviderState => ({
 			provider: "kilo",
 			source: "test",
@@ -429,19 +429,21 @@ describe("probes", () => {
 		const catalog = (ids: string[]) =>
 			new Map(ids.map((id) => [id, makeCatalogEntry({ id })]));
 
-		// 429 on first model aborts the rest of the sweep (concurrency 1).
+		// Account-wide 429 on first model aborts the rest of the sweep immediately.
 		const abortIds = ["a/first:free", "b/second:free", "c/router:free"];
 		let calls = 0;
-		const rateLimited = createProbeClient({
+		const accountLimited = createProbeClient({
 			baseUrl: "https://kilo.test",
 			apiKey: "test-key",
 			fetchFn: (async () => {
 				calls += 1;
-				return new Response("slow down", { status: 429 });
+				return new Response("insufficient_quota: account limit reached", {
+					status: 429,
+				});
 			}) as unknown as typeof fetch,
 		});
 		const aborted = await runLiveProbes({
-			client: rateLimited,
+			client: accountLimited,
 			state: mkState(abortIds),
 			catalogById: catalog(abortIds),
 			nowIso: "2026-12-19T01:00:00.000Z",
@@ -455,6 +457,55 @@ describe("probes", () => {
 			"b/second:free",
 			"c/router:free",
 		]);
+
+		// Model-specific 429 with Retry-After: 0 retries once and does NOT kill the sweep.
+		const twoIds = ["a/throttled:free", "b/healthy:free"];
+		const seenByModel = new Map<string, number>();
+		const modelLimited = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "test-key",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				const body = JSON.parse(String(init?.body)) as { model: string };
+				seenByModel.set(body.model, (seenByModel.get(body.model) ?? 0) + 1);
+				if (body.model === "a/throttled:free") {
+					return new Response("model temporarily rate limited", {
+						status: 429,
+						headers: { "Retry-After": "0" },
+					});
+				}
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const partialRun = await runLiveProbes({
+			client: modelLimited,
+			state: mkState(twoIds),
+			catalogById: catalog(twoIds),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: 1,
+		});
+		expect(seenByModel.get("a/throttled:free")).toBe(2); // initial + 1 Retry-After retry
+		expect(partialRun.aborted).toBe(false);
+		expect(partialRun.snapshots.get("a/throttled:free")?.chatText.status).toBe(429);
+		expect(partialRun.incompleteIds.has("a/throttled:free")).toBe(false);
+		expect(partialRun.snapshots.get("b/healthy:free")?.chatText.ok).toBe(true);
+
+		// Repeated model-level 429s across 2 distinct models escalate to sweep abort.
+		const threeIds = ["a/one:free", "b/two:free", "c/three:free"];
+		const multi429 = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "test-key",
+			fetchFn: (async () =>
+				new Response("slow down", { status: 429 })) as unknown as typeof fetch,
+		});
+		const escalated = await runLiveProbes({
+			client: multi429,
+			state: mkState(threeIds),
+			catalogById: catalog(threeIds),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: 1,
+		});
+		expect(escalated.aborted).toBe(true);
+		expect(escalated.skipped.map((s) => s.id)).toEqual(["c/three:free"]);
 
 		// Budget caps total live requests and marks cut-short snapshot incomplete.
 		let budgetCalls = 0;
@@ -576,7 +627,7 @@ describe("probes", () => {
 						],
 					});
 				}
-				return new Response("rate limited", { status: 429 });
+				return new Response("insufficient quota", { status: 429 });
 			}) as unknown as typeof fetch,
 		});
 		const toolOutcome = await probeToolCall(toolClient, "m");
@@ -687,5 +738,76 @@ describe("probes", () => {
 			maxDurationMs: 0,
 		});
 		expect(calls).toBe(0);
+	});
+
+	test("blocks HTTP redirects, preserves 401/429 on guard block, forwards chat abort fields, and rejects NaN maxResponseBytes", async () => {
+		expect(() =>
+			createProbeClient({
+				baseUrl: "https://kilo.test",
+				apiKey: "k",
+				maxResponseBytes: Number.NaN,
+			}),
+		).toThrow(/Invalid maxResponseBytes/);
+		expect(() =>
+			createProbeClient({
+				baseUrl: "https://kilo.test",
+				apiKey: "k",
+				maxResponseBytes: 0,
+			}),
+		).toThrow(/Invalid maxResponseBytes/);
+
+		const redirectClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "secret-k",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				expect(init?.redirect).toBe("manual");
+				return new Response(null, {
+					status: 307,
+					headers: { Location: "http://127.0.0.1:9999/steal" },
+				});
+			}) as unknown as typeof fetch,
+		});
+		const redir = await probeChatText(redirectClient, "m");
+		expect(redir.ok).toBe(false);
+		expect(redir.status).toBe(307);
+		expect(redir.abortStatus).toBe(307);
+		expect(redir.error).toMatch(/Blocked HTTP 307 redirect/);
+
+		// Guard blocking the Bearer retry preserves original HTTP 401 status.
+		let guardCalls = 0;
+		const guarded401 = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "secret-k",
+			fetchFn: (async () =>
+				new Response("bad scheme", { status: 401 })) as unknown as typeof fetch,
+		}).withAttemptGuard!(() => {
+			guardCalls += 1;
+			return guardCalls > 1 ? "budget exhausted" : undefined;
+		});
+		const res401 = await probeChatText(guarded401, "m");
+		expect(res401.status).toBe(401);
+		expect(res401.abortStatus).toBe(401);
+		expect(res401.abortedByGuard).toBe(true);
+
+		// Guard blocking a Retry-After retry preserves original HTTP 429 status.
+		let guard429Calls = 0;
+		const guarded429 = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "secret-k",
+			preferXApiKey: false,
+			fetchFn: (async () =>
+				new Response("model rate limit", {
+					status: 429,
+					headers: { "Retry-After": "0" },
+				})) as unknown as typeof fetch,
+		}).withAttemptGuard!(() => {
+			guard429Calls += 1;
+			return guard429Calls > 1 ? "budget exhausted" : undefined;
+		});
+		const res429 = await probeChatText(guarded429, "m");
+		expect(res429.status).toBe(429);
+		expect(res429.rateLimitScope).toBe("model");
+		expect(res429.retryAfterMs).toBe(0);
+		expect(res429.abortedByGuard).toBe(true);
 	});
 });

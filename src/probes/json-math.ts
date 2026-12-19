@@ -65,6 +65,8 @@ async function runJsonCases(
 	let passed = 0;
 	let lastStatus = 200;
 	let abortStatus: number | undefined;
+	let retryAfterMs: number | undefined;
+	let rateLimitScope: "account" | "model" | undefined;
 	let abortedByGuard: boolean | undefined;
 	let lastError: string | undefined;
 	const results: Record<string, boolean> = {};
@@ -82,12 +84,17 @@ async function runJsonCases(
 		if (!res.ok) {
 			lastError = res.error;
 			results[testCase.name] = false;
+			if (res.retryAfterMs !== undefined) retryAfterMs = res.retryAfterMs;
+			if (res.rateLimitScope) rateLimitScope = res.rateLimitScope;
 			if (res.abortedByGuard) {
 				abortedByGuard = true;
+				if (res.abortStatus !== undefined) abortStatus = res.abortStatus;
 				break;
 			}
-			if (ACCOUNT_ABORT_STATUSES.has(res.status)) {
-				abortStatus = res.status;
+			if (res.abortStatus !== undefined || ACCOUNT_ABORT_STATUSES.has(res.status)) {
+				abortStatus =
+					res.abortStatus ??
+					(res.status === 401 || res.status === 402 ? res.status : undefined);
 				break;
 			}
 			if (STOP_STATUSES.has(res.status)) break;
@@ -105,6 +112,8 @@ async function runJsonCases(
 		score,
 		status: lastStatus,
 		abortStatus,
+		...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+		...(rateLimitScope ? { rateLimitScope } : {}),
 		abortedByGuard,
 		latencyMs: Date.now() - startedAt,
 		...(passed < cases.length && lastError ? { error: lastError } : {}),

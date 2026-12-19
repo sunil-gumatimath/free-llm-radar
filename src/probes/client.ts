@@ -1,10 +1,21 @@
 import { sanitizeErrorMessage } from "../config";
+import {
+	assertPositiveFiniteBytes,
+	isRedirectStatus,
+	MAX_ERROR_BODY_BYTES,
+	MAX_PROBE_RESPONSE_BYTES,
+	parseRetryAfterMs,
+	readResponseTextLimited,
+} from "../http";
 
-const MAX_RESPONSE_BYTES = 256 * 1024;
-const MAX_ERROR_BODY_BYTES = 16 * 1024;
+export { readResponseTextLimited };
+
 const MAX_TEXT_CHARS = 16 * 1024;
 const MAX_TOOL_CALLS = 16;
 const MAX_TOOL_ARGS_CHARS = 16 * 1024;
+const DEFAULT_MAX_RETRY_AFTER_WAIT_MS = 5_000;
+const ACCOUNT_429_PATTERN =
+	/insufficient[_ ]?quota|quota exceeded|\bcredit(?:s)?\b|\bbilling\b|\baccount\b|api[_ ]?key|daily limit|monthly limit|global rate limit|key limit/i;
 
 export interface ChatToolCall {
 	id: string;
@@ -58,6 +69,9 @@ export interface ChatCompletionResult {
 	toolCalls: ChatToolCall[];
 	finishReason?: string;
 	error?: string;
+	abortStatus?: number;
+	retryAfterMs?: number;
+	rateLimitScope?: "account" | "model";
 	abortedByGuard?: boolean;
 }
 
@@ -77,34 +91,13 @@ export function chatCompletionsUrl(baseUrl: string): string {
 		: `${trimmed}/v1/chat/completions`;
 }
 
-export async function readResponseTextLimited(
-	response: Response,
-	maxBytes: number,
-): Promise<{ text: string; exceeded: boolean }> {
-	if (!response.body) {
-		return { text: "", exceeded: false };
-	}
-	const reader = response.body.getReader();
-	const decoder = new TextDecoder();
-	let total = 0;
-	let text = "";
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			if (!value) continue;
-			total += value.byteLength;
-			if (total > maxBytes) {
-				await reader.cancel().catch(() => {});
-				return { text: "", exceeded: true };
-			}
-			text += decoder.decode(value, { stream: true });
-		}
-		text += decoder.decode();
-		return { text, exceeded: false };
-	} finally {
-		reader.releaseLock();
-	}
+function classifyRateLimitScope(body: string): "account" | "model" {
+	return ACCOUNT_429_PATTERN.test(body) ? "account" : "model";
+}
+
+function sleepMs(ms: number): Promise<void> {
+	if (ms <= 0) return Promise.resolve();
+	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function extractTextContent(raw: unknown): string {
@@ -167,6 +160,7 @@ export function createProbeClient(options: {
 	apiKey: string;
 	timeoutMs?: number;
 	maxResponseBytes?: number;
+	maxRetryAfterWaitMs?: number;
 	preferXApiKey?: boolean;
 	fetchFn?: typeof fetch;
 }): ProbeClient {
@@ -174,7 +168,12 @@ export function createProbeClient(options: {
 	const url = chatCompletionsUrl(baseUrl);
 	const apiKey = options.apiKey.trim();
 	const timeoutMs = options.timeoutMs ?? 20_000;
-	const maxResponseBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+	const maxResponseBytes = assertPositiveFiniteBytes(
+		options.maxResponseBytes ?? MAX_PROBE_RESPONSE_BYTES,
+		"maxResponseBytes",
+	);
+	const maxRetryAfterWaitMs =
+		options.maxRetryAfterWaitMs ?? DEFAULT_MAX_RETRY_AFTER_WAIT_MS;
 	const preferXApiKey = options.preferXApiKey ?? true;
 	const fetchFn = options.fetchFn ?? fetch;
 	const secrets = apiKey ? [apiKey] : [];
@@ -193,6 +192,7 @@ export function createProbeClient(options: {
 						: { "x-api-key": apiKey }),
 				},
 				body: JSON.stringify(request),
+				redirect: "manual",
 				signal: AbortSignal.timeout(timeoutMs),
 			});
 
@@ -206,128 +206,182 @@ export function createProbeClient(options: {
 			},
 			async chat(request: ChatCompletionRequest): Promise<ChatCompletionResult> {
 				const startedAt = Date.now();
-				let response: Response;
-				try {
-					const firstBlock = guard?.();
-					if (firstBlock) {
-						return {
-							ok: false,
-							status: 0,
-							latencyMs: 0,
-							text: "",
-							toolCalls: [],
-							error: firstBlock,
-							abortedByGuard: true,
-						};
-					}
-					const usedBearer = authState.useBearer;
-					response = await send(request, usedBearer);
-					if (response.status === 401 && apiKey && !usedBearer) {
-						await response.body?.cancel().catch(() => {});
-						const retryBlock = guard?.();
-						if (retryBlock) {
+				let retriedRateLimit = false;
+				let pendingRateLimit: { retryAfterMs?: number } | null = null;
+
+				while (true) {
+					let response: Response;
+					try {
+						const firstBlock = guard?.();
+						if (firstBlock) {
 							return {
 								ok: false,
-								status: 0,
+								status: pendingRateLimit ? 429 : 0,
 								latencyMs: Date.now() - startedAt,
 								text: "",
 								toolCalls: [],
-								error: retryBlock,
+								...(pendingRateLimit
+									? {
+											retryAfterMs: pendingRateLimit.retryAfterMs,
+											rateLimitScope: "model" as const,
+											error: `HTTP 429 (retry blocked: ${firstBlock})`,
+										}
+									: { error: firstBlock }),
 								abortedByGuard: true,
 							};
 						}
-						response = await send(request, true);
-						if (response.ok) {
-							authState.useBearer = true;
+						const usedBearer = authState.useBearer;
+						response = await send(request, usedBearer);
+						if (response.status === 401 && apiKey && !usedBearer) {
+							await response.body?.cancel().catch(() => {});
+							const retryBlock = guard?.();
+							if (retryBlock) {
+								return {
+									ok: false,
+									status: 401,
+									abortStatus: 401,
+									latencyMs: Date.now() - startedAt,
+									text: "",
+									toolCalls: [],
+									error: `HTTP 401 (Bearer retry blocked: ${retryBlock})`,
+									abortedByGuard: true,
+								};
+							}
+							response = await send(request, true);
+							if (response.ok) {
+								authState.useBearer = true;
+							}
 						}
+					} catch (error) {
+						return {
+							ok: false,
+							status: 0,
+							latencyMs: Date.now() - startedAt,
+							text: "",
+							toolCalls: [],
+							error: sanitizeErrorMessage(error, secrets, 180),
+						};
 					}
-				} catch (error) {
-					return {
-						ok: false,
-						status: 0,
-						latencyMs: Date.now() - startedAt,
-						text: "",
-						toolCalls: [],
-						error: sanitizeErrorMessage(error, secrets, 180),
-					};
-				}
 
-				const latencyMs = Date.now() - startedAt;
-				if (!response.ok) {
-					const read = await readResponseTextLimited(
-						response,
-						MAX_ERROR_BODY_BYTES,
-					).catch(() => ({ text: "", exceeded: false }));
-					const body = read.exceeded ? "[error body exceeded cap]" : read.text;
-					return {
-						ok: false,
-						status: response.status,
-						latencyMs,
-						text: "",
-						toolCalls: [],
-						error: body
-							? sanitizeErrorMessage(body, secrets, 160)
-							: `HTTP ${response.status}`,
-					};
-				}
+					const latencyMs = Date.now() - startedAt;
+					if (isRedirectStatus(response.status)) {
+						await response.body?.cancel().catch(() => {});
+						return {
+							ok: false,
+							status: response.status,
+							abortStatus: response.status,
+							latencyMs,
+							text: "",
+							toolCalls: [],
+							error: `Blocked HTTP ${response.status} redirect to protect credentials`,
+						};
+					}
 
-				let rawBody: string;
-				try {
-					const read = await readResponseTextLimited(response, maxResponseBytes);
-					if (read.exceeded) {
+					if (!response.ok) {
+						const read = await readResponseTextLimited(
+							response,
+							MAX_ERROR_BODY_BYTES,
+						).catch(() => ({ text: "", exceeded: false }));
+						const body = read.exceeded ? "[error body exceeded cap]" : read.text;
+						const retryAfterMs =
+							response.status === 429
+								? parseRetryAfterMs(response.headers.get("retry-after"))
+								: undefined;
+						const rateLimitScope =
+							response.status === 429 ? classifyRateLimitScope(body) : undefined;
+
+						if (
+							response.status === 429 &&
+							rateLimitScope === "model" &&
+							!retriedRateLimit &&
+							retryAfterMs !== undefined &&
+							retryAfterMs <= maxRetryAfterWaitMs
+						) {
+							retriedRateLimit = true;
+							pendingRateLimit = { retryAfterMs };
+							await sleepMs(retryAfterMs);
+							continue;
+						}
+
 						return {
 							ok: false,
 							status: response.status,
 							latencyMs,
 							text: "",
 							toolCalls: [],
-							error: `Response exceeded ${maxResponseBytes} byte limit`,
+							...(response.status === 401 ||
+							response.status === 402 ||
+							rateLimitScope === "account"
+								? { abortStatus: response.status }
+								: {}),
+							...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+							...(rateLimitScope ? { rateLimitScope } : {}),
+							error: body
+								? sanitizeErrorMessage(body, secrets, 160)
+								: `HTTP ${response.status}`,
 						};
 					}
-					rawBody = read.text;
-				} catch (error) {
-					return {
-						ok: false,
-						status: response.status,
-						latencyMs,
-						text: "",
-						toolCalls: [],
-						error: `Failed to read response: ${sanitizeErrorMessage(error, secrets, 120)}`,
-					};
-				}
 
-				let json: unknown;
-				try {
-					json = JSON.parse(rawBody);
-				} catch (error) {
-					return {
-						ok: false,
-						status: response.status,
-						latencyMs,
-						text: "",
-						toolCalls: [],
-						error: `Invalid JSON response: ${sanitizeErrorMessage(error, secrets, 120)}`,
-					};
-				}
-
-				const choice = (
-					json as {
-						choices?: Array<{
-							message?: { content?: unknown; tool_calls?: unknown };
-							finish_reason?: unknown;
-						}>;
+					let rawBody: string;
+					try {
+						const read = await readResponseTextLimited(response, maxResponseBytes);
+						if (read.exceeded) {
+							return {
+								ok: false,
+								status: response.status,
+								latencyMs,
+								text: "",
+								toolCalls: [],
+								error: `Response exceeded ${maxResponseBytes} byte limit`,
+							};
+						}
+						rawBody = read.text;
+					} catch (error) {
+						return {
+							ok: false,
+							status: response.status,
+							latencyMs,
+							text: "",
+							toolCalls: [],
+							error: `Failed to read response: ${sanitizeErrorMessage(error, secrets, 120)}`,
+						};
 					}
-				)?.choices?.[0];
 
-				return {
-					ok: true,
-					status: response.status,
-					latencyMs,
-					text: extractTextContent(choice?.message?.content),
-					toolCalls: extractToolCalls(choice?.message?.tool_calls),
-					finishReason:
-						typeof choice?.finish_reason === "string" ? choice.finish_reason : undefined,
-				};
+					let json: unknown;
+					try {
+						json = JSON.parse(rawBody);
+					} catch (error) {
+						return {
+							ok: false,
+							status: response.status,
+							latencyMs,
+							text: "",
+							toolCalls: [],
+							error: `Invalid JSON response: ${sanitizeErrorMessage(error, secrets, 120)}`,
+						};
+					}
+
+					const choice = (
+						json as {
+							choices?: Array<{
+								message?: { content?: unknown; tool_calls?: unknown };
+								finish_reason?: unknown;
+							}>;
+						}
+					)?.choices?.[0];
+
+					return {
+						ok: true,
+						status: response.status,
+						latencyMs,
+						text: extractTextContent(choice?.message?.content),
+						toolCalls: extractToolCalls(choice?.message?.tool_calls),
+						finishReason:
+							typeof choice?.finish_reason === "string"
+								? choice.finish_reason
+								: undefined,
+					};
+				}
 			},
 		};
 	};

@@ -1,4 +1,5 @@
 import { assertFreeForProbe, canProbeModelKind } from "../cost-gate";
+import { isRedirectStatus } from "../http";
 import type {
 	ActiveModelState,
 	ModelProbeSnapshot,
@@ -29,7 +30,8 @@ export interface RunProbesOptions {
 
 export const DEFAULT_MAX_PROBE_REQUESTS = 150;
 export const DEFAULT_MAX_PROBE_DURATION_MS = 300_000;
-const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
+const ALWAYS_ABORT_STATUSES = new Set([401, 402]);
+const MODEL_429_ESCALATION_THRESHOLD = 2;
 
 export interface ProbeRunResult {
 	snapshots: Map<string, ModelProbeSnapshot>;
@@ -64,13 +66,32 @@ interface ProbeBudget {
 	deadlineMs: number;
 	aborted: boolean;
 	abortReason?: string;
+	model429Ids: Set<string>;
 }
 
-function accountAbortStatus(outcome: ProbeOutcome): number | undefined {
-	const candidate = outcome.abortStatus ?? outcome.status;
-	if (candidate !== undefined && ACCOUNT_ABORT_STATUSES.has(candidate)) {
-		if (!outcome.ok || outcome.abortStatus !== undefined) {
-			return candidate;
+function resolveAbortReason(
+	outcome: ProbeOutcome,
+	modelId: string,
+	budget: ProbeBudget,
+): string | undefined {
+	if (outcome.abortStatus !== undefined) {
+		if (isRedirectStatus(outcome.abortStatus)) {
+			return `provider sweep aborted after blocked HTTP ${outcome.abortStatus} redirect`;
+		}
+		return `provider sweep aborted after HTTP ${outcome.abortStatus}`;
+	}
+	if (!outcome.ok && outcome.status !== undefined) {
+		if (ALWAYS_ABORT_STATUSES.has(outcome.status) || isRedirectStatus(outcome.status)) {
+			return `provider sweep aborted after HTTP ${outcome.status}`;
+		}
+		if (outcome.status === 429) {
+			if (outcome.rateLimitScope === "account") {
+				return "provider sweep aborted after account-wide HTTP 429";
+			}
+			budget.model429Ids.add(modelId);
+			if (budget.model429Ids.size >= MODEL_429_ESCALATION_THRESHOLD) {
+				return `provider sweep aborted after HTTP 429 across ${budget.model429Ids.size} models`;
+			}
 		}
 	}
 	return undefined;
@@ -105,33 +126,37 @@ async function probeSingleModel(
 		return { snapshot: null, incomplete: true, skipReason: initialStop };
 	}
 
-	const noteOutcome = (outcome: ProbeOutcome): void => {
-		const abortStatus = accountAbortStatus(outcome);
-		if (abortStatus !== undefined) {
+	const noteOutcome = (outcome: ProbeOutcome): boolean => {
+		const abortReason = resolveAbortReason(outcome, model.id, budget);
+		if (abortReason) {
 			budget.aborted = true;
-			budget.abortReason = `provider sweep aborted after HTTP ${abortStatus}`;
+			budget.abortReason = abortReason;
 			incomplete = true;
 		}
 		if (outcome.skipped || outcome.abortedByGuard || guardState.blocked) {
 			incomplete = true;
 		}
+		return !outcome.ok && outcome.status === 429 && outcome.rateLimitScope !== "account";
 	};
 
 	const chatText = await probeChatText(client, model.id);
-	if (guardState.blocked) {
+	if (guardState.blocked && !chatText.status) {
 		return { snapshot: null, incomplete: true, skipReason: stopReason() };
 	}
 
 	const fatal =
 		!chatText.ok &&
 		chatText.status !== undefined &&
-		FATAL_PROBE_STATUSES.has(chatText.status);
+		(FATAL_PROBE_STATUSES.has(chatText.status) || isRedirectStatus(chatText.status));
 
 	if (fatal) {
-		const abortStatus = accountAbortStatus(chatText);
-		if (abortStatus !== undefined) {
+		const abortReason = resolveAbortReason(chatText, model.id, budget);
+		if (abortReason) {
 			budget.aborted = true;
-			budget.abortReason = `provider sweep aborted after HTTP ${abortStatus}`;
+			budget.abortReason = abortReason;
+			incomplete = true;
+		}
+		if (chatText.abortedByGuard) {
 			incomplete = true;
 		}
 		const reason = `short-circuited after chat HTTP ${chatText.status}`;
@@ -149,6 +174,7 @@ async function probeSingleModel(
 		};
 	}
 
+	let modelRateLimited = false;
 	let toolCall: ProbeOutcome;
 	if (!model.advertised.tools) {
 		toolCall = skippedOutcome("tools not advertised");
@@ -161,7 +187,7 @@ async function probeSingleModel(
 			toolCall = await probeToolCall(client, model.id, {
 				skipRoundTrip: model.toolOnly,
 			});
-			noteOutcome(toolCall);
+			if (noteOutcome(toolCall)) modelRateLimited = true;
 		}
 	}
 
@@ -182,13 +208,16 @@ async function probeSingleModel(
 	}
 
 	const runStep = async <T extends ProbeOutcome>(fn: () => Promise<T>): Promise<T> => {
+		if (modelRateLimited) {
+			return skippedOutcome("short-circuited after model HTTP 429") as T;
+		}
 		const stopped = stopReason();
 		if (stopped) {
 			incomplete = true;
 			return skippedOutcome(stopped) as T;
 		}
 		const outcome = await fn();
-		noteOutcome(outcome);
+		if (noteOutcome(outcome)) modelRateLimited = true;
 		return outcome;
 	};
 
@@ -238,6 +267,7 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 		remaining: safeMaxRequests,
 		deadlineMs: Date.now() + safeMaxDurationMs,
 		aborted: false,
+		model429Ids: new Set<string>(),
 	};
 
 	const makeModelClient = (guardState: { blocked: boolean }): ProbeClient => {

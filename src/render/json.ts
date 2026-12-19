@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { stripUrlSensitiveParts } from "../config";
 import { computeProfiles, PROFILE_NAMES } from "../profiles";
 import { assertSafeProviderName, writeJsonAtomic } from "../state";
 import type {
@@ -27,10 +28,19 @@ export interface BuildOutputOptions {
 	allowTrainOnPromptsInCoding?: boolean;
 }
 
+function sanitizeSource(source: string): string {
+	return /^https?:\/\//i.test(source) ? stripUrlSensitiveParts(source) : source;
+}
+
 function toPublishedModel(
 	model: ActiveModelState,
 	profileTags: readonly ProfileName[],
 ): PublishedModel {
+	if (model.free !== true) {
+		throw new Error(
+			`Refusing to publish non-free model "${model.qualifiedId}" as free: true.`,
+		);
+	}
 	const mergedTags = [...new Set([...model.tags, ...profileTags])].sort();
 	return {
 		id: model.id,
@@ -95,7 +105,7 @@ export function buildProviderOutput(
 		schemaVersion: 1,
 		provider: state.provider,
 		generatedAt: state.lastRunAt,
-		source: state.source,
+		source: sanitizeSource(state.source),
 		catalogCount: state.lastCatalogCount,
 		models,
 		revoked,
@@ -216,7 +226,7 @@ export async function emitProviderJson(
 				provider: state.provider,
 				profile,
 				generatedAt: state.lastRunAt,
-				source: state.source,
+				source: sanitizeSource(state.source),
 				models: ids,
 				entries: ids
 					.map((id) => byId.get(id))
