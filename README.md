@@ -1,15 +1,44 @@
 # free-llm-radar
 
-Zero-runtime-dependency tracker and drift monitor for free LLM endpoints, starting with **Kilo Gateway**.
+![free-llm-radar](./public/badge.svg)
+![Kilo free models](./public/badge-kilo.svg)
+![OpenRouter free models](./public/badge-openrouter.svg)
 
-Built to keep downstream apps (`claude-code-proxy` and `ai-personal-finance-tracker`) from drifting out of sync as free models rotate, get retired, or flip paid while keeping `:free` suffixes.
+Zero-runtime-dependency tracker, live probe runner, and catalog drift monitor for free LLM endpoints across **Kilo Gateway** and **OpenRouter**.
 
-## Status
+Built to keep downstream apps (`claude-code-proxy` and `ai-personal-finance-tracker`) from drifting out of sync as free models rotate, get retired, fail capability checks, or flip paid while keeping `:free` / `-free` suffixes.
 
-- **Phase 1 (done):** Kilo catalog discovery, classification, persistent `revoked` tombstones, consumer drift reporting, versioned JSON (`public/v1/kilo.json`), RSS changelog (`public/feed.xml`), and this auto-updated table.
-- **Phase 2 (done):** Double-gated cost gate (`src/cost-gate.ts`), bounded live probes (`chat`, `tools`, `reasoning`, `json-math`, `vision`), rolling 7-day uptime & p50/p95 latency health tracking, flap-resistant profiles (`public/v1/profiles/*.json`), and scheduled GitHub Actions + Pages workflow (`.github/workflows/radar.yml`, with discovery-only fallback when API keys are unset).
-- **Phase 3 (done):** Consumer drift hooks wired into `claude-code-proxy` (`scripts/check-catalog.ts --radar-url=...` + weekly draft-PR workflow `.github/workflows/catalog-drift.yml`) and `ai-personal-finance-tracker` (`scripts/check-models.ts` + `models:check` script verifying client/server sync and `finance-json` profile health).
-- **Phase 4 (done):** Shared adapter interface + OpenRouter adapter (`src/adapters/openrouter.ts`), multi-provider `public/v1/all.json`, filterable dark-mode static status page (`public/index.html`) with diff timeline, zero-dep schema validator (`src/validate.ts` + `radar:validate`), and reusable SVG/JSON badges (`public/badge.svg`, `public/badge-*.svg`, `public/badge.json`).
+- **Status page (GitHub Pages):** `https://sunil-gumatimath.github.io/free-llm-radar/`
+- **Aggregated feed:** `public/v1/all.json` (plus `public/v1/kilo.json`, `public/v1/openrouter.json`, and `public/v1/profiles/*.json`)
+- **Changelog:** `public/feed.xml` (RSS 2.0)
+
+## Features
+
+- **Multi-provider discovery:** Common `ProviderAdapter` interface with **Kilo** (`isFree` authoritative, strict pricing fallback) and **OpenRouter** (strict zero token pricing + zero extra fee check; filters out `google/lyria-*` per-request fees).
+- **Edge-case classification:** Tags `kind` (`chat`, `router`, `moderation`, `audio`, `image`), `privacyTier` (`standard`, `router`, `stealth`, `logged-upstream`), `toolOnly` hints, and raw `mayTrainOnYourPrompts` disclosures, with manual overrides in `data/overrides.json`.
+- **Persistent `revoked` tombstones:** Tracks `flipped_paid` and `removed_from_catalog` models — including proactive `:free` / `-free` suffix-trap detection — instead of silently deleting them.
+- **Double-gated live probes:** Refuses to probe unless live catalog confirms `$0` and the model is not tombstoned (no paid-probe override flag exists). Covers `chat`, `tools` (+ round-trip), `reasoning: { enabled: false }` (+ effort vocabulary), finance JSON extraction & arithmetic, and 16×16 PNG `vision`.
+- **Health & flap-resistant profiles:** Tracks rolling 7-day uptime, p50/p95 latency, and 429 hits. Ranks `coding-agent`, `finance-json`, and `fast-chat` profiles, tolerating 1 transient failure before demoting on 2 consecutive failures (immediate drop on revoked, policy violation, or `404`).
+- **Schema validation & static UI:** Zero-dependency validator (`src/validate.ts`), self-contained dark-mode status page (`public/index.html`) with filters and diff timeline, RSS 2.0 changelog, and SVG/Shields.io endpoint badges.
+
+## Safety & Reliability Guardrails
+
+- **Double-locked cost gate** (`src/cost-gate.ts`): checks authoritative free flags, rejects positive extra fees (`request`, `image`, `audio`, `web_search`, `internal_reasoning`), and blocks `revoked` IDs before any probe request.
+- **Fail-loud catalog guard:** aborts without overwriting `data/state.json` if an upstream `/models` call fails, returns empty, or shrinks below `50%` of the previous catalog count.
+- **Bounded probing:** hard timeout (`20s`), low `max_tokens` (`64–256`), concurrency cap (`1–4`), short-circuit on `401`/`402`/`404`/`429`, and `--skip-fresh-hours` on scheduled runs.
+- **Secret hygiene:** redacts configured API keys, `Bearer` tokens, `x-api-key` headers, and `sk-*` patterns before logging or persisting error snippets.
+- **Discovery-only CI fallback:** when `KILO_API_KEY` or `OPENROUTER_API_KEY` is unset, `radar:probe` and `radar:run` skip probing cleanly and still publish catalogs, feeds, badges, and the status page.
+
+## Implementation Status
+
+All 4 phases of [PLAN.md](./PLAN.md) are implemented:
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Kilo discovery, classification, `revoked` tombstones, `v1/kilo.json`, `feed.xml`, README table, tests | Done |
+| 2 | Cost gate, 5 live probes, 7-day health metrics, flap-resistant profiles, `radar.yml` cron + Pages deploy | Done |
+| 3 | Consumer hooks in `claude-code-proxy` (`--radar-url` + weekly draft-PR workflow) and `ai-personal-finance-tracker` (`models:check`) | Done |
+| 4 | OpenRouter adapter, `v1/all.json`, filterable `public/index.html`, zero-dep schema validator, SVG/JSON badges | Done |
 
 ## Commands
 
@@ -21,35 +50,80 @@ bun run radar:run        # Discovery + bounded probes (skips healthy models prob
 bun run radar:diff       # Print latest changelog, profiles & consumer drift (offline)
 bun run radar:build      # Re-render public/ artifacts & README table (offline)
 bun run radar:validate   # Validate published JSON schemas under public/v1/
-bun run check            # Format check, lint, typecheck, and fixture-based unit tests
+bun run check            # Format check, lint, typecheck, and offline unit tests (56 tests)
 ```
 
-Optional environment variables:
+### Environment Variables & Flags
 
-- `RADAR_PROVIDERS` — comma-separated list (default `kilo,openrouter`; also `--providers=...`).
+- `RADAR_PROVIDERS` — comma-separated list (default `kilo,openrouter`; CLI `--providers=...`).
 - `KILO_BASE_URL` — defaults to `https://api.kilo.ai/api/gateway`.
-- `KILO_API_KEY` — optional for `/models` discovery; required for live Kilo probes. Uses `x-api-key` first on `/chat/completions` and falls back once to `Authorization: Bearer` on `401`.
+- `KILO_API_KEY` — optional for `/models` discovery; required for live Kilo probes (`x-api-key` first on `/chat/completions`, falling back once to `Authorization: Bearer` on `401`).
 - `OPENROUTER_BASE_URL` — defaults to `https://openrouter.ai/api/v1`.
-- `OPENROUTER_API_KEY` — optional for `/models` discovery; required for live OpenRouter probes (uses `Authorization: Bearer`).
+- `OPENROUTER_API_KEY` — optional for `/models` discovery; required for live OpenRouter probes (`Authorization: Bearer`).
 - `RADAR_PROBE_TIMEOUT_MS` — per-probe timeout in ms (default `20000`).
 - `RADAR_PROBE_CONCURRENCY` — concurrent models probed (default `2`, clamped `1–4`).
-- `RADAR_PROBE_FRESH_HOURS` — skip healthy unchanged models probed within this window (`0` for `radar:probe`, `20` for `radar:run`).
-- `RADAR_ALLOW_STEALTH_CODING` — opt `stealth/*` models into `coding-agent` profile (default `false`).
-- `RADAR_MIN_CATALOG_RATIO` — fail-loud guard threshold against truncated catalogs (default `0.5`).
+- `RADAR_PROBE_FRESH_HOURS` — skip healthy unchanged models probed within this window (`0` for `radar:probe`, `20` for `radar:run`; CLI `--skip-fresh-hours=...`).
+- `RADAR_ALLOW_STEALTH_CODING` — opt `stealth/*` models into `coding-agent` profile (default `false`; CLI `--allow-stealth`).
+- `RADAR_MIN_CATALOG_RATIO` — fail-loud guard threshold against truncated catalogs (default `0.5`; CLI `--min-catalog-ratio=...`).
 - `RADAR_DATA_DIR` / `RADAR_PUBLIC_DIR` / `RADAR_README_PATH` — path overrides.
+- `--dry-run` — run discovery/probing without writing files.
+- `--models=id1,id2` — limit probing to specific free model IDs (still strictly cost-gated).
 
-## Output Artifacts
+## Consumer Integration
+
+- **`claude-code-proxy`:**
+  ```bash
+  bun run scripts/check-catalog.ts -- --radar-url=https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json
+  ```
+  Falls back to live Kilo `/models` if the radar feed is unreachable. Also wired into `.github/workflows/catalog-drift.yml` (weekly Monday cron opening a draft PR on drift).
+- **`ai-personal-finance-tracker`:**
+  ```bash
+  bun run models:check
+  ```
+  Verifies `src/lib/ai-models.ts` ↔ `api/_services/_ai_kilocode.ts` sync and flags revoked, missing, failing, or outperformed models against `v1/profiles/finance-json.json` + `v1/kilo.json`.
+
+## GitHub Actions & Pages Setup
+
+1. In GitHub repo settings: enable **Settings → Pages → Source: GitHub Actions**.
+2. Optionally add `KILO_API_KEY` and/or `OPENROUTER_API_KEY` under **Settings → Secrets and variables → Actions** to enable live capability probes (without them, `.github/workflows/radar.yml` runs discovery-only every 6 hours and still deploys `public/`).
+3. Trigger **Actions → Radar → Run workflow** once (`skip_fresh_hours=0` to force an immediate probe sweep).
+
+## Output Artifacts & Data Layout
 
 - `public/index.html` — self-contained dark-mode filterable status page + diff timeline + tombstones.
 - `public/v1/all.json` — aggregated multi-provider feed (`schemaVersion: 1`).
 - `public/v1/kilo.json` & `public/v1/openrouter.json` — per-provider feeds (`schemaVersion: 1`).
 - `public/v1/profiles/{coding-agent,finance-json,fast-chat}.json` — filtered, ranked Kilo profile feeds.
-- `public/badge.svg`, `public/badge-*.svg`, `public/badge.json` — reusable SVG and Shields.io endpoint badges.
+- `public/badge.svg`, `public/badge-kilo.svg`, `public/badge-openrouter.svg`, `public/badge.json` — reusable SVG and Shields.io endpoint badges.
 - `public/feed.xml` — RSS 2.0 changelog of added, reinstated, flipped-paid, removed, capability, and privacy events.
-- `data/state.json` — persistent discovery state (`firstSeenAt`, `lastSeenAt`, `revoked`, rolling event log).
-- `data/overrides.json` — manual `kind`, `privacyTier`, `toolOnly`, and `seedRevoked` entries.
+- `data/state.json` — persistent discovery state (`firstSeenAt`, `lastSeenAt`, `revoked`, probe/health history, rolling event log).
+- `data/overrides.json` — manual `kind`, `privacyTier`, `toolOnly`, notes, and `seedRevoked` entries.
 - `data/tracked-consumers.json` — dated snapshots of consumer allowlists for offline/CI drift reporting.
-- `data/history/YYYY-MM-DD.json` — daily catalog snapshots.
+- `data/history/<provider>-YYYY-MM-DD.json` — per-provider daily catalog snapshots (default 30-day retention).
+
+## Repository Layout
+
+```text
+free-llm-radar/
+├── src/
+│   ├── adapters/           # ProviderAdapter contract, shared helpers, Kilo & OpenRouter
+│   ├── probes/             # client, chat, tools, reasoning, json-math, vision, runner
+│   ├── render/             # json, rss, readme, badge, site
+│   ├── classify.ts         # kind, privacyTier, toolOnly & tags
+│   ├── config.ts           # fail-closed env/CLI parser & secret redaction
+│   ├── cost-gate.ts        # double-locked $0 probe guard
+│   ├── diff.ts             # catalog guard, reconcile & consumer drift
+│   ├── health.ts           # rolling 7d uptime, p50/p95 latency & 429 rate
+│   ├── index.ts            # CLI: discover | probe | diff | build | validate | run
+│   ├── profiles.ts         # flap-resistant coding-agent / finance-json / fast-chat
+│   ├── state.ts            # atomic JSON persistence & history pruning
+│   ├── types.ts            # shared TypeScript types
+│   └── validate.ts         # zero-dependency schema validator
+├── data/                   # state.json, overrides.json, tracked-consumers.json, history/
+├── public/                 # GitHub Pages output (v1/, index.html, feed.xml, badges)
+├── tests/                  # offline fixture-driven unit tests
+└── .github/workflows/      # ci.yml (checks) & radar.yml (cron + Pages deploy)
+```
 
 ## Live Catalog Snapshot
 
