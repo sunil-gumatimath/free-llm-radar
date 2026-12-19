@@ -9,13 +9,7 @@ import type {
 } from "../types";
 import type { ProviderName } from "./types";
 
-const EXTRA_PRICING_KEYS: ReadonlyArray<keyof KiloPricingRaw> = [
-	"request",
-	"image",
-	"audio",
-	"web_search",
-	"internal_reasoning",
-];
+const TOKEN_PRICING_KEYS: ReadonlySet<string> = new Set(["prompt", "completion"]);
 
 export function parseFiniteNumber(value: unknown): number | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
@@ -55,13 +49,25 @@ export function positiveInt(value: unknown): number | undefined {
 export function inspectPricing(pricing: KiloPricingRaw | null | undefined): {
 	hasZeroTokenPricing: boolean;
 	hasNonZeroExtraPricing: boolean;
+	pricingPresent: boolean;
+	hasPositiveTokenPricing: boolean;
 } {
+	const pricingPresent = Boolean(pricing && typeof pricing === "object");
 	return {
+		pricingPresent,
 		hasZeroTokenPricing: Boolean(
 			pricing && priceIsZero(pricing.prompt) && priceIsZero(pricing.completion),
 		),
+		hasPositiveTokenPricing: Boolean(
+			pricing && (priceIsPositive(pricing.prompt) || priceIsPositive(pricing.completion)),
+		),
+		// Any positive non-token pricing field blocks, including cache fees and
+		// fields this code does not know about yet.
 		hasNonZeroExtraPricing: Boolean(
-			pricing && EXTRA_PRICING_KEYS.some((key) => priceIsPositive(pricing[key])),
+			pricing &&
+				Object.entries(pricing).some(
+					([key, value]) => !TOKEN_PRICING_KEYS.has(key) && priceIsPositive(value),
+				),
 		),
 	};
 }
@@ -111,6 +117,8 @@ export function normalizeOpenAiCatalog(
 		freeSource: FreeSource;
 		hasZeroTokenPricing: boolean;
 		hasNonZeroExtraPricing: boolean;
+		pricingPresent?: boolean;
+		hasPositiveTokenPricing?: boolean;
 	},
 ): NormalizedCatalog {
 	const rawList = Array.isArray(json)
@@ -158,6 +166,8 @@ export function normalizeOpenAiCatalog(
 			rawIsFree: typeof raw.isFree === "boolean" ? raw.isFree : undefined,
 			hasZeroTokenPricing: freeInfo.hasZeroTokenPricing,
 			hasNonZeroExtraPricing: freeInfo.hasNonZeroExtraPricing,
+			pricingPresent: freeInfo.pricingPresent,
+			hasPositiveTokenPricing: freeInfo.hasPositiveTokenPricing,
 		});
 	}
 

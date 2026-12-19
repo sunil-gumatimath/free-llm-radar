@@ -174,6 +174,7 @@ async function applyProbes(
 		);
 		providerState.profiles = computeProfiles(providerState, {
 			allowStealthInCoding: config.allowStealthInCoding,
+			nowIso,
 		});
 		return [];
 	}
@@ -213,6 +214,7 @@ async function applyProbes(
 
 	providerState.profiles = computeProfiles(providerState, {
 		allowStealthInCoding: config.allowStealthInCoding,
+		nowIso,
 	});
 	printProbeSummary(providerState, probedIds);
 	printProfiles(providerState);
@@ -313,6 +315,7 @@ async function main(): Promise<void> {
 			} else {
 				nextProviderState.profiles = computeProfiles(nextProviderState, {
 					allowStealthInCoding: config.allowStealthInCoding,
+					nowIso,
 				});
 			}
 
@@ -450,6 +453,7 @@ async function main(): Promise<void> {
 	for (const providerState of providerStates) {
 		providerState.profiles = computeProfiles(providerState, {
 			allowStealthInCoding: config.allowStealthInCoding,
+			nowIso: new Date().toISOString(),
 		});
 	}
 	await emitAllArtifacts(

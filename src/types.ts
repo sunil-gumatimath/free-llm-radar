@@ -84,6 +84,8 @@ export interface NormalizedCatalogEntry {
 	rawIsFree?: boolean;
 	hasZeroTokenPricing: boolean;
 	hasNonZeroExtraPricing: boolean;
+	pricingPresent?: boolean;
+	hasPositiveTokenPricing?: boolean;
 }
 
 export interface NormalizedCatalog {

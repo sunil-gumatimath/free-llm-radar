@@ -26,8 +26,11 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 	freeSource: FreeSource;
 	hasZeroTokenPricing: boolean;
 	hasNonZeroExtraPricing: boolean;
+	pricingPresent: boolean;
+	hasPositiveTokenPricing: boolean;
 } {
-	const { hasZeroTokenPricing, hasNonZeroExtraPricing } = inspectPricing(raw.pricing);
+	const pricing = inspectPricing(raw.pricing);
+	const { hasZeroTokenPricing, hasNonZeroExtraPricing } = pricing;
 
 	if (typeof raw.isFree === "boolean") {
 		return {
@@ -35,6 +38,8 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 			freeSource: "isFree",
 			hasZeroTokenPricing,
 			hasNonZeroExtraPricing,
+			pricingPresent: pricing.pricingPresent,
+			hasPositiveTokenPricing: pricing.hasPositiveTokenPricing,
 		};
 	}
 
@@ -43,6 +48,8 @@ export function resolveKiloFreeStatus(raw: KiloCatalogModelRaw): {
 		freeSource: "pricing",
 		hasZeroTokenPricing,
 		hasNonZeroExtraPricing,
+		pricingPresent: pricing.pricingPresent,
+		hasPositiveTokenPricing: pricing.hasPositiveTokenPricing,
 	};
 }
 

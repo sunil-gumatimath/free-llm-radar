@@ -8,7 +8,13 @@ import type {
 
 export interface ComputeProfilesOptions {
 	allowStealthInCoding?: boolean;
+	/** Reference time for probe-staleness; defaults to now. */
+	nowIso?: string;
+	/** Max probe age for profile eligibility. Default 48h. */
+	maxProbeAgeHours?: number;
 }
+
+export const DEFAULT_MAX_PROBE_AGE_HOURS = 48;
 
 export const PROFILE_NAMES: readonly ProfileName[] = [
 	"coding-agent",
@@ -30,6 +36,14 @@ function meetsStaticPolicy(
 	options: ComputeProfilesOptions,
 ): boolean {
 	if (model.kind !== "chat" || model.toolOnly) return false;
+	// Defence in depth: never recommend train-on-prompts models for
+	// coding/finance even if a stale state file still says "standard".
+	if (
+		(profile === "coding-agent" || profile === "finance-json") &&
+		model.advertised.mayTrainOnYourPrompts === true
+	) {
+		return false;
+	}
 
 	switch (profile) {
 		case "coding-agent": {
@@ -93,9 +107,13 @@ function qualifiesForProfile(
 	profile: ProfileName,
 	previouslyIncluded: ReadonlySet<string>,
 	options: ComputeProfilesOptions,
+	nowMs: number,
 ): boolean {
 	if (!meetsStaticPolicy(model, profile, options)) return false;
 	if (!model.probes) return false;
+	const probedMs = Date.parse(model.probes.lastProbedAt);
+	const maxAgeMs = (options.maxProbeAgeHours ?? DEFAULT_MAX_PROBE_AGE_HOURS) * 3_600_000;
+	if (!Number.isFinite(probedMs) || nowMs - probedMs > maxAgeMs) return false;
 	if (model.health?.lastFailureStatus === 404) return false;
 
 	if (currentProbePassesProfile(model, profile)) {
@@ -164,6 +182,7 @@ export function computeProfiles(
 		(model) => !state.revoked[model.id],
 	);
 	const prevProfiles = state.profiles ?? emptyProfiles();
+	const nowMs = options.nowIso ? Date.parse(options.nowIso) : Date.now();
 
 	const build = (
 		profile: ProfileName,
@@ -171,7 +190,7 @@ export function computeProfiles(
 	): string[] => {
 		const prevSet = new Set(prevProfiles[profile] ?? []);
 		return active
-			.filter((model) => qualifiesForProfile(model, profile, prevSet, options))
+			.filter((model) => qualifiesForProfile(model, profile, prevSet, options, nowMs))
 			.sort(comparator)
 			.map((model) => model.id);
 	};

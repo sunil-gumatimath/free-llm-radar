@@ -75,9 +75,27 @@ describe("cost gate", () => {
 		).toThrow(CostGateError);
 	});
 
+	test("blocks isFree=true entry with positive token pricing", () => {
+		expect(() =>
+			assertFreeForProbe(
+				makeEntry({
+					pricingPresent: true,
+					hasZeroTokenPricing: false,
+					hasPositiveTokenPricing: true,
+				}),
+			),
+		).toThrow(CostGateError);
+	});
+
+	test("blocks isFree=true entry with incomplete pricing", () => {
+		expect(() =>
+			assertFreeForProbe(makeEntry({ pricingPresent: true, hasZeroTokenPricing: false })),
+		).toThrow(CostGateError);
+	});
+
 	test("skips non-chat model kinds", () => {
 		expect(canProbeModelKind({ kind: "chat" }).eligible).toBe(true);
-		expect(canProbeModelKind({ kind: "router" }).eligible).toBe(true);
+		expect(canProbeModelKind({ kind: "router" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "moderation" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "audio" }).eligible).toBe(false);
 		expect(canProbeModelKind({ kind: "image" }).eligible).toBe(false);

@@ -105,12 +105,17 @@ describe("profiles", () => {
 			revoked: {},
 		};
 
-		const profiles = computeProfiles(baseState);
+		const profiles = computeProfiles(baseState, {
+			nowIso: "2026-12-19T12:00:00.000Z",
+		});
 		expect(profiles["coding-agent"]).toEqual(["good/standard:free"]);
 		expect(profiles["finance-json"]).toEqual(["good/standard:free"]);
 		expect(profiles["fast-chat"]).toEqual(["fast/compact:free", "good/standard:free"]);
 
-		const withStealth = computeProfiles(baseState, { allowStealthInCoding: true });
+		const withStealth = computeProfiles(baseState, {
+			allowStealthInCoding: true,
+			nowIso: "2026-12-19T12:00:00.000Z",
+		});
 		expect(withStealth["coding-agent"]).toEqual([
 			"stealth/glyph-cluster",
 			"good/standard:free",
@@ -122,10 +127,10 @@ describe("profiles", () => {
 		const t1 = makeProbedModel("vendor/model:free", {
 			at: "2026-12-17T00:00:00.000Z",
 		});
-		const initial = computeProfiles({
-			activeModels: { [t1.id]: t1 },
-			revoked: {},
-		});
+		const initial = computeProfiles(
+			{ activeModels: { [t1.id]: t1 }, revoked: {} },
+			{ nowIso: "2026-12-17T12:00:00.000Z" },
+		);
 		expect(initial["finance-json"]).toEqual(["vendor/model:free"]);
 
 		// Single transient failure: stays in profile
@@ -134,11 +139,10 @@ describe("profiles", () => {
 			mathOk: false,
 			at: "2026-12-18T00:00:00.000Z",
 		});
-		const afterOneFail = computeProfiles({
-			activeModels: { [t2.id]: t2 },
-			revoked: {},
-			profiles: initial,
-		});
+		const afterOneFail = computeProfiles(
+			{ activeModels: { [t2.id]: t2 }, revoked: {}, profiles: initial },
+			{ nowIso: "2026-12-18T12:00:00.000Z" },
+		);
 		expect(afterOneFail["finance-json"]).toEqual(["vendor/model:free"]);
 
 		// Second consecutive failure: demoted
@@ -147,11 +151,10 @@ describe("profiles", () => {
 			mathOk: false,
 			at: "2026-12-19T00:00:00.000Z",
 		});
-		const afterTwoFails = computeProfiles({
-			activeModels: { [t3.id]: t3 },
-			revoked: {},
-			profiles: afterOneFail,
-		});
+		const afterTwoFails = computeProfiles(
+			{ activeModels: { [t3.id]: t3 }, revoked: {}, profiles: afterOneFail },
+			{ nowIso: "2026-12-19T12:00:00.000Z" },
+		);
 		expect(afterTwoFails["finance-json"]).toEqual([]);
 
 		// Immediate drop on 404
@@ -161,29 +164,48 @@ describe("profiles", () => {
 			chatStatus: 404,
 			at: "2026-12-18T00:00:00.000Z",
 		});
-		const after404 = computeProfiles({
-			activeModels: { [t404.id]: t404 },
-			revoked: {},
-			profiles: initial,
-		});
+		const after404 = computeProfiles(
+			{ activeModels: { [t404.id]: t404 }, revoked: {}, profiles: initial },
+			{ nowIso: "2026-12-18T12:00:00.000Z" },
+		);
 		expect(after404["coding-agent"]).toEqual([]);
 		expect(after404["finance-json"]).toEqual([]);
 		expect(after404["fast-chat"]).toEqual([]);
 
 		// Immediate drop if revoked
-		const afterRevoked = computeProfiles({
-			activeModels: { [t1.id]: t1 },
-			revoked: {
-				[t1.id]: {
-					id: t1.id,
-					qualifiedId: t1.qualifiedId,
-					reason: "flipped_paid",
-					detectedAt: "2026-12-19T00:00:00.000Z",
-					looksFreeBySuffix: true,
+		const afterRevoked = computeProfiles(
+			{
+				activeModels: { [t1.id]: t1 },
+				revoked: {
+					[t1.id]: {
+						id: t1.id,
+						qualifiedId: t1.qualifiedId,
+						reason: "flipped_paid",
+						detectedAt: "2026-12-19T00:00:00.000Z",
+						looksFreeBySuffix: true,
+					},
 				},
+				profiles: initial,
 			},
-			profiles: initial,
-		});
+			{ nowIso: "2026-12-17T12:00:00.000Z" },
+		);
 		expect(afterRevoked["coding-agent"]).toEqual([]);
+	});
+	test("expires stale probes and excludes train-on-prompts from coding/finance", () => {
+		const stale = makeProbedModel("stale/model:free", {
+			at: "2026-12-15T00:00:00.000Z",
+		});
+		const trains = makeProbedModel("trains/model:free");
+		trains.advertised.mayTrainOnYourPrompts = true;
+		const profiles = computeProfiles(
+			{
+				activeModels: { [stale.id]: stale, [trains.id]: trains },
+				revoked: {},
+			},
+			{ nowIso: "2026-12-19T00:00:00.000Z" },
+		);
+		expect(profiles["coding-agent"]).toEqual([]);
+		expect(profiles["finance-json"]).toEqual([]);
+		expect(profiles["fast-chat"]).toEqual(["trains/model:free"]);
 	});
 });

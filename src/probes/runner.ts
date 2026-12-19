@@ -21,7 +21,12 @@ export interface RunProbesOptions {
 	concurrency?: number;
 	skipFreshHours?: number;
 	onlyModelIds?: readonly string[];
+	/** Hard cap on live inference requests for this provider run. Default 150. */
+	maxRequests?: number;
 }
+
+export const DEFAULT_MAX_PROBE_REQUESTS = 150;
+const ACCOUNT_ABORT_STATUSES = new Set([401, 402, 429]);
 
 export interface ProbeRunResult {
 	snapshots: Map<string, ModelProbeSnapshot>;
@@ -48,10 +53,25 @@ function isFreshHealthyModel(
 	return nowMs - probedMs < skipFreshHours * 3_600_000;
 }
 
+interface ProbeBudget {
+	remaining: number;
+	aborted: boolean;
+	abortReason?: string;
+}
+
+function accountAbortStatus(outcome: ProbeOutcome): number | undefined {
+	return !outcome.ok &&
+		outcome.status !== undefined &&
+		ACCOUNT_ABORT_STATUSES.has(outcome.status)
+		? outcome.status
+		: undefined;
+}
+
 async function probeSingleModel(
 	client: ProbeClient,
 	model: ActiveModelState,
 	nowIso: string,
+	budget: ProbeBudget,
 ): Promise<ModelProbeSnapshot> {
 	const chatText = await probeChatText(client, model.id);
 	const fatal =
@@ -60,6 +80,11 @@ async function probeSingleModel(
 		FATAL_PROBE_STATUSES.has(chatText.status);
 
 	if (fatal) {
+		const abortStatus = accountAbortStatus(chatText);
+		if (abortStatus !== undefined) {
+			budget.aborted = true;
+			budget.abortReason = `provider sweep aborted after HTTP ${abortStatus}`;
+		}
 		const reason = `short-circuited after chat HTTP ${chatText.status}`;
 		return {
 			lastProbedAt: nowIso,
@@ -72,9 +97,31 @@ async function probeSingleModel(
 		};
 	}
 
-	const toolCall = model.advertised.tools
-		? await probeToolCall(client, model.id, { skipRoundTrip: model.toolOnly })
-		: skippedOutcome("tools not advertised");
+	const stopReason = (): string | undefined =>
+		budget.aborted
+			? (budget.abortReason ?? "provider sweep aborted")
+			: budget.remaining <= 0
+				? "probe request budget exhausted"
+				: undefined;
+	const noteOutcome = (outcome: ProbeOutcome): void => {
+		const abortStatus = accountAbortStatus(outcome);
+		if (abortStatus !== undefined) {
+			budget.aborted = true;
+			budget.abortReason = `provider sweep aborted after HTTP ${abortStatus}`;
+		}
+	};
+
+	let toolCall: ProbeOutcome;
+	if (!model.advertised.tools) {
+		toolCall = skippedOutcome("tools not advertised");
+	} else if (stopReason()) {
+		toolCall = skippedOutcome(stopReason() as string);
+	} else {
+		toolCall = await probeToolCall(client, model.id, {
+			skipRoundTrip: model.toolOnly,
+		});
+		noteOutcome(toolCall);
+	}
 
 	if (model.toolOnly) {
 		const reason = "tool-only model";
@@ -89,14 +136,26 @@ async function probeSingleModel(
 		};
 	}
 
-	const reasoningDisableable = await probeReasoning(client, model.id, {
-		checkEfforts: Boolean(model.advertised.reasoningEffort),
-	});
-	const jsonExtraction = await probeJsonExtraction(client, model.id);
-	const financeMath = await probeFinanceMath(client, model.id);
-	const vision = model.advertised.vision
-		? await probeVision(client, model.id)
-		: undefined;
+	const reasoningDisableable = stopReason()
+		? skippedOutcome(stopReason() as string)
+		: await probeReasoning(client, model.id, {
+				checkEfforts: Boolean(model.advertised.reasoningEffort),
+			});
+	noteOutcome(reasoningDisableable);
+	const jsonExtraction = stopReason()
+		? skippedOutcome(stopReason() as string)
+		: await probeJsonExtraction(client, model.id);
+	noteOutcome(jsonExtraction);
+	const financeMath = stopReason()
+		? skippedOutcome(stopReason() as string)
+		: await probeFinanceMath(client, model.id);
+	noteOutcome(financeMath);
+	const vision = !model.advertised.vision
+		? undefined
+		: stopReason()
+			? skippedOutcome(stopReason() as string)
+			: await probeVision(client, model.id);
+	if (vision) noteOutcome(vision);
 
 	return {
 		lastProbedAt: nowIso,
@@ -118,7 +177,29 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 		concurrency = 2,
 		skipFreshHours = 0,
 		onlyModelIds,
+		maxRequests = DEFAULT_MAX_PROBE_REQUESTS,
 	} = options;
+	const budget: ProbeBudget = {
+		remaining: Math.max(0, Math.floor(maxRequests)),
+		aborted: false,
+	};
+	const countingClient: ProbeClient = {
+		...client,
+		chat: async (request) => {
+			if (budget.remaining <= 0) {
+				return {
+					ok: false,
+					status: 0,
+					latencyMs: 0,
+					text: "",
+					toolCalls: [],
+					error: "probe request budget exhausted",
+				};
+			}
+			budget.remaining -= 1;
+			return client.chat(request);
+		},
+	};
 	const filterSet =
 		onlyModelIds && onlyModelIds.length > 0 ? new Set(onlyModelIds) : null;
 	const nowMs = Date.parse(nowIso);
@@ -171,11 +252,20 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 			const idx = nextIndex++;
 			if (idx >= queue.length) return;
 			const model = queue[idx];
+			if (budget.aborted || budget.remaining <= 0) {
+				skipped.push({
+					id: model.id,
+					reason: budget.aborted
+						? (budget.abortReason ?? "provider sweep aborted")
+						: "probe request budget exhausted",
+				});
+				continue;
+			}
 			const catalogEntry = catalogById.get(model.id);
 			if (!catalogEntry) return;
 			// Re-verify right before issuing HTTP requests.
 			assertFreeForProbe(catalogEntry, state);
-			const snapshot = await probeSingleModel(client, model, nowIso);
+			const snapshot = await probeSingleModel(countingClient, model, nowIso, budget);
 			snapshots.set(model.id, snapshot);
 		}
 	}

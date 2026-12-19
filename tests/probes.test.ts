@@ -408,4 +408,71 @@ describe("probes", () => {
 			true,
 		);
 	});
+	test("runner skips routers, aborts sweep on 429, and enforces request budget", async () => {
+		const mkState = (ids: string[]): ProviderState => ({
+			provider: "kilo",
+			source: "test",
+			lastRunAt: "2026-12-19T00:00:00.000Z",
+			lastCatalogCount: ids.length,
+			activeModels: Object.fromEntries(
+				ids.map((id) => [
+					id,
+					makeModel({
+						id,
+						kind: id.includes("router") ? "router" : "chat",
+					}),
+				]),
+			),
+			revoked: {},
+			events: [],
+		});
+		const catalog = (ids: string[]) =>
+			new Map(ids.map((id) => [id, makeCatalogEntry({ id })]));
+
+		// 429 on first model aborts the rest of the sweep (concurrency 1).
+		const abortIds = ["a/first:free", "b/second:free", "c/router:free"];
+		let calls = 0;
+		const rateLimited = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "test-key",
+			fetchFn: (async () => {
+				calls += 1;
+				return new Response("slow down", { status: 429 });
+			}) as unknown as typeof fetch,
+		});
+		const aborted = await runLiveProbes({
+			client: rateLimited,
+			state: mkState(abortIds),
+			catalogById: catalog(abortIds),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: 1,
+		});
+		expect(calls).toBe(1);
+		expect(aborted.snapshots.size).toBe(1);
+		expect(aborted.skipped.map((s) => s.id).sort()).toEqual([
+			"b/second:free",
+			"c/router:free",
+		]);
+
+		// Budget caps total live requests.
+		let budgetCalls = 0;
+		const okClient = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "test-key",
+			fetchFn: (async () => {
+				budgetCalls += 1;
+				return jsonResponse({ choices: [{ message: { content: "ok" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const budgetIds = ["a/one:free", "b/two:free"];
+		await runLiveProbes({
+			client: okClient,
+			state: mkState(budgetIds),
+			catalogById: catalog(budgetIds),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: 1,
+			maxRequests: 3,
+		});
+		expect(budgetCalls).toBe(3);
+	});
 });

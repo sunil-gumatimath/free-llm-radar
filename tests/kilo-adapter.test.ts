@@ -37,6 +37,23 @@ describe("kilo adapter", () => {
 		expect(result.freeSource).toBe("pricing");
 	});
 
+	test("flags positive cache and unknown pricing fields as extra fees", () => {
+		for (const pricing of [
+			{ prompt: "0", completion: "0", input_cache_read: "0.001" },
+			{ prompt: "0", completion: "0", some_future_fee: "1" },
+		]) {
+			const result = resolveKiloFreeStatus({ id: "example/x", isFree: true, pricing });
+			expect(result.hasNonZeroExtraPricing).toBe(true);
+		}
+		const paid = resolveKiloFreeStatus({
+			id: "example/y",
+			isFree: true,
+			pricing: { prompt: "0.001", completion: "0" },
+		});
+		expect(paid.hasPositiveTokenPricing).toBe(true);
+		expect(paid.pricingPresent).toBe(true);
+	});
+
 	test("never trusts :free suffix when isFree and pricing are absent", () => {
 		const result = resolveKiloFreeStatus({ id: "example/trap:free" });
 		expect(result.free).toBe(false);
