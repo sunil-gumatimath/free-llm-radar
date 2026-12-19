@@ -36,13 +36,25 @@ export function assertFreeForProbe(
 		throw new CostGateError(entry.id, "authoritative isFree flag is not true");
 	}
 
-	if (entry.freeSource === "pricing") {
-		if (!entry.hasZeroTokenPricing) {
-			throw new CostGateError(
-				entry.id,
-				"pricing fallback lacks explicit zero prompt and completion rates",
-			);
-		}
+	// Pricing, when present, must confirm $0 regardless of freeSource:
+	// isFree=true does not override positive/incomplete token pricing.
+	if (entry.hasPositiveTokenPricing) {
+		throw new CostGateError(
+			entry.id,
+			"catalog pricing includes a positive prompt/completion rate",
+		);
+	}
+	if (entry.pricingPresent && !entry.hasZeroTokenPricing) {
+		throw new CostGateError(
+			entry.id,
+			"pricing present but lacks explicit zero prompt and completion rates",
+		);
+	}
+	if (entry.freeSource === "pricing" && !entry.hasZeroTokenPricing) {
+		throw new CostGateError(
+			entry.id,
+			"pricing fallback lacks explicit zero prompt and completion rates",
+		);
 	}
 
 	if (entry.hasNonZeroExtraPricing) {
@@ -57,7 +69,12 @@ export function canProbeModelKind(model: Pick<ActiveModelState, "kind">): {
 	eligible: boolean;
 	skipReason?: string;
 } {
-	if (model.kind === "moderation" || model.kind === "audio" || model.kind === "image") {
+	if (
+		model.kind === "moderation" ||
+		model.kind === "audio" ||
+		model.kind === "image" ||
+		model.kind === "router"
+	) {
 		return {
 			eligible: false,
 			skipReason: `non-chat kind (${model.kind})`,

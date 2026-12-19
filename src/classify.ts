@@ -76,7 +76,11 @@ export function classifyPrivacyTier(
 		return "stealth";
 	}
 
-	if (idLower.startsWith("kilo-auto/") || LOGGED_UPSTREAM_PATTERN.test(description)) {
+	if (
+		entry.advertised.mayTrainOnYourPrompts === true ||
+		idLower.startsWith("kilo-auto/") ||
+		LOGGED_UPSTREAM_PATTERN.test(description)
+	) {
 		return "logged-upstream";
 	}
 

@@ -27,6 +27,7 @@ describe("config", () => {
 			[
 				"build",
 				"--dry-run",
+				"--allow-train-on-prompts",
 				"--min-catalog-ratio=0.75",
 				"--base-url=https://kilo.test/v1/",
 			],
@@ -34,6 +35,7 @@ describe("config", () => {
 		);
 		expect(parsed.command).toBe("build");
 		expect(parsed.config.dryRun).toBe(true);
+		expect(parsed.config.allowTrainOnPromptsInCoding).toBe(true);
 		expect(parsed.config.minCatalogRatio).toBe(0.75);
 		expect(parsed.config.kiloBaseUrl).toBe("https://kilo.test/v1");
 	});

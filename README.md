@@ -17,13 +17,13 @@ Built to keep downstream apps (`claude-code-proxy` and `ai-personal-finance-trac
 - **Multi-provider discovery:** Common `ProviderAdapter` interface with **Kilo** (`isFree` authoritative, strict pricing fallback) and **OpenRouter** (strict zero token pricing + zero extra fee check; filters out `google/lyria-*` per-request fees).
 - **Edge-case classification:** Tags `kind` (`chat`, `router`, `moderation`, `audio`, `image`), `privacyTier` (`standard`, `router`, `stealth`, `logged-upstream`), `toolOnly` hints, and raw `mayTrainOnYourPrompts` disclosures, with manual overrides in `data/overrides.json`.
 - **Persistent `revoked` tombstones:** Tracks `flipped_paid` and `removed_from_catalog` models — including proactive `:free` / `-free` suffix-trap detection — instead of silently deleting them.
-- **Double-gated live probes:** Refuses to probe unless live catalog confirms `$0` and the model is not tombstoned (no paid-probe override flag exists). Covers `chat`, `tools` (+ round-trip), `reasoning: { enabled: false }` (+ effort vocabulary), finance JSON extraction & arithmetic, and 16×16 PNG `vision`.
+- **Double-gated live probes:** Refuses to probe unless live catalog confirms `$0` and the model is not tombstoned (no paid-probe override flag exists). Router models are never probed, each provider run is capped at 150 live HTTP requests (including auth retries), and a 401/402/429 aborts the rest of that provider's sweep without overwriting complete prior snapshots or penalizing 7-day health. Covers `chat`, `tools` (+ round-trip), `reasoning: { enabled: false }` (+ effort vocabulary), finance JSON extraction & arithmetic, and 16×16 PNG `vision`.
 - **Health & flap-resistant profiles:** Tracks rolling 7-day uptime, p50/p95 latency, and 429 hits. Ranks `coding-agent`, `finance-json`, and `fast-chat` profiles, tolerating 1 transient failure before demoting on 2 consecutive failures (immediate drop on revoked, policy violation, or `404`).
 - **Schema validation & static UI:** Zero-dependency validator (`src/validate.ts`), self-contained dark-mode status page (`public/index.html`) with filters and diff timeline, RSS 2.0 changelog, and SVG/Shields.io endpoint badges.
 
 ## Safety & Reliability Guardrails
 
-- **Double-locked cost gate** (`src/cost-gate.ts`): checks authoritative free flags, rejects positive extra fees (`request`, `image`, `audio`, `web_search`, `internal_reasoning`), and blocks `revoked` IDs before any probe request.
+- **Double-locked cost gate** (`src/cost-gate.ts`): checks authoritative free flags, requires zero prompt/completion pricing whenever pricing is present (`isFree` does not override it), rejects any non-zero or unparseable extra/unknown pricing field (including `"-1"` dynamic sentinels and cache fees), and blocks `revoked` IDs before any probe request. Models disclosing `mayTrainOnYourPrompts: true` classify as `logged-upstream` (excluded from `finance-json`, excluded from `coding-agent` unless opted in via `RADAR_ALLOW_TRAIN_CODING` / `--allow-train-on-prompts`, still eligible for `fast-chat`; note OpenRouter omits this field, so `standard` means no disclosure published). Profile eligibility expires 48h after the last probe across all profiles.
 - **Fail-loud catalog guard:** aborts without overwriting `data/state.json` if an upstream `/models` call fails, returns empty, or shrinks below `50%` of the previous catalog count.
 - **Bounded probing:** hard timeout (`20s`), low `max_tokens` (`64–256`), concurrency cap (`1–4`), short-circuit on `401`/`402`/`404`/`429`, and `--skip-fresh-hours` on scheduled runs.
 - **Secret hygiene:** redacts configured API keys, `Bearer` tokens, `x-api-key` headers, and `sk-*` patterns before logging or persisting error snippets.
@@ -64,6 +64,7 @@ bun run check            # Format check, lint, typecheck, and offline unit tests
 - `RADAR_PROBE_CONCURRENCY` — concurrent models probed (default `2`, clamped `1–4`).
 - `RADAR_PROBE_FRESH_HOURS` — skip healthy unchanged models probed within this window (`0` for `radar:probe`, `20` for `radar:run`; CLI `--skip-fresh-hours=...`).
 - `RADAR_ALLOW_STEALTH_CODING` — opt `stealth/*` models into `coding-agent` profile (default `false`; CLI `--allow-stealth`).
+- `RADAR_ALLOW_TRAIN_CODING` — opt `mayTrainOnYourPrompts: true` models into `coding-agent` profile (default `false`; CLI `--allow-train-on-prompts`).
 - `RADAR_MIN_CATALOG_RATIO` — fail-loud guard threshold against truncated catalogs (default `0.5`; CLI `--min-catalog-ratio=...`).
 - `RADAR_DATA_DIR` / `RADAR_PUBLIC_DIR` / `RADAR_README_PATH` — path overrides.
 - `--dry-run` — run discovery/probing without writing files.

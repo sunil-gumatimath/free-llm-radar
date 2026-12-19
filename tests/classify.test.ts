@@ -55,6 +55,12 @@ describe("classify", () => {
 		expect(imageModel.kind).toBe("image");
 	});
 
+	test("classifies mayTrainOnYourPrompts models as logged-upstream, not standard", () => {
+		const entry = byId.get("nvidia/nemotron-3.5-super-vl:free")!;
+		expect(entry.advertised.mayTrainOnYourPrompts).toBe(true);
+		expect(classifyModel(entry).privacyTier).toBe("logged-upstream");
+	});
+
 	test("applies manual overrides with precedence over heuristics", () => {
 		const entry = byId.get("baidu/ernie-5.5-flash-preview:free")!;
 		const model = classifyModel(entry, {

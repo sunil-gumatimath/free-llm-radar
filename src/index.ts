@@ -174,6 +174,8 @@ async function applyProbes(
 		);
 		providerState.profiles = computeProfiles(providerState, {
 			allowStealthInCoding: config.allowStealthInCoding,
+			allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
+			nowIso,
 		});
 		return [];
 	}
@@ -188,16 +190,21 @@ async function applyProbes(
 	console.log(
 		`  Running double-gated live probes for ${adapter.name} (concurrency=${config.probeConcurrency}, timeout=${config.probeTimeoutMs}ms, skipFreshHours=${config.probeFreshHours})...`,
 	);
-	const { snapshots, skipped } = await runLiveProbes({
-		client,
-		state: providerState,
-		catalogById,
-		nowIso,
-		concurrency: config.probeConcurrency,
-		skipFreshHours: config.probeFreshHours,
-		onlyModelIds: config.probeModels,
-	});
+	const { snapshots, skipped, incompleteIds, aborted, abortReason } = await runLiveProbes(
+		{
+			client,
+			state: providerState,
+			catalogById,
+			nowIso,
+			concurrency: config.probeConcurrency,
+			skipFreshHours: config.probeFreshHours,
+			onlyModelIds: config.probeModels,
+		},
+	);
 
+	if (aborted) {
+		console.warn(`  [abort] ${abortReason ?? "provider sweep aborted"}`);
+	}
 	for (const item of skipped) {
 		console.log(`    - [skip] ${item.id}: ${item.reason}`);
 	}
@@ -206,6 +213,12 @@ async function applyProbes(
 	for (const [id, snapshot] of snapshots) {
 		const model = providerState.activeModels[id];
 		if (!model) continue;
+		if (incompleteIds.has(id)) {
+			console.log(
+				`    - [incomplete] ${id}: keeping prior snapshot and health unchanged (sweep abort, budget cap, or auth/billing error).`,
+			);
+			continue;
+		}
 		model.probes = snapshot;
 		model.health = recordProbeSample(model, snapshot, nowIso);
 		probedIds.push(id);
@@ -213,6 +226,8 @@ async function applyProbes(
 
 	providerState.profiles = computeProfiles(providerState, {
 		allowStealthInCoding: config.allowStealthInCoding,
+		allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
+		nowIso,
 	});
 	printProbeSummary(providerState, probedIds);
 	printProfiles(providerState);
@@ -313,6 +328,8 @@ async function main(): Promise<void> {
 			} else {
 				nextProviderState.profiles = computeProfiles(nextProviderState, {
 					allowStealthInCoding: config.allowStealthInCoding,
+					allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
+					nowIso,
 				});
 			}
 
@@ -450,6 +467,8 @@ async function main(): Promise<void> {
 	for (const providerState of providerStates) {
 		providerState.profiles = computeProfiles(providerState, {
 			allowStealthInCoding: config.allowStealthInCoding,
+			allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
+			nowIso: new Date().toISOString(),
 		});
 	}
 	await emitAllArtifacts(

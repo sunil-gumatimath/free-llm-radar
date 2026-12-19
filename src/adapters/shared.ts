@@ -9,13 +9,7 @@ import type {
 } from "../types";
 import type { ProviderName } from "./types";
 
-const EXTRA_PRICING_KEYS: ReadonlyArray<keyof KiloPricingRaw> = [
-	"request",
-	"image",
-	"audio",
-	"web_search",
-	"internal_reasoning",
-];
+const TOKEN_PRICING_KEYS: ReadonlySet<string> = new Set(["prompt", "completion"]);
 
 export function parseFiniteNumber(value: unknown): number | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
@@ -52,16 +46,44 @@ export function positiveInt(value: unknown): number | undefined {
 	return Math.floor(n);
 }
 
+function extraPricingDisallowed(value: unknown): boolean {
+	if (value === undefined || value === null || value === "") return false;
+	// Fail closed: reject positive fees, negative sentinels (e.g. "-1" dynamic
+	// pricing), and unparseable non-empty values on any non-token pricing key.
+	return !priceIsZero(value);
+}
+
 export function inspectPricing(pricing: KiloPricingRaw | null | undefined): {
 	hasZeroTokenPricing: boolean;
 	hasNonZeroExtraPricing: boolean;
+	pricingPresent: boolean;
+	hasPositiveTokenPricing: boolean;
 } {
+	const pricingPresent = pricing !== undefined && pricing !== null;
+	const isPricingObject = Boolean(
+		pricingPresent && typeof pricing === "object" && !Array.isArray(pricing),
+	);
 	return {
+		pricingPresent,
 		hasZeroTokenPricing: Boolean(
-			pricing && priceIsZero(pricing.prompt) && priceIsZero(pricing.completion),
+			isPricingObject &&
+				pricing &&
+				priceIsZero(pricing.prompt) &&
+				priceIsZero(pricing.completion),
 		),
+		hasPositiveTokenPricing: Boolean(
+			isPricingObject &&
+				pricing &&
+				(priceIsPositive(pricing.prompt) || priceIsPositive(pricing.completion)),
+		),
+		// Any non-zero or unparseable non-token pricing field blocks, including
+		// cache fees, dynamic "-1" sentinels, and future fields.
 		hasNonZeroExtraPricing: Boolean(
-			pricing && EXTRA_PRICING_KEYS.some((key) => priceIsPositive(pricing[key])),
+			isPricingObject &&
+				pricing &&
+				Object.entries(pricing).some(
+					([key, value]) => !TOKEN_PRICING_KEYS.has(key) && extraPricingDisallowed(value),
+				),
 		),
 	};
 }
@@ -111,6 +133,8 @@ export function normalizeOpenAiCatalog(
 		freeSource: FreeSource;
 		hasZeroTokenPricing: boolean;
 		hasNonZeroExtraPricing: boolean;
+		pricingPresent?: boolean;
+		hasPositiveTokenPricing?: boolean;
 	},
 ): NormalizedCatalog {
 	const rawList = Array.isArray(json)
@@ -158,6 +182,8 @@ export function normalizeOpenAiCatalog(
 			rawIsFree: typeof raw.isFree === "boolean" ? raw.isFree : undefined,
 			hasZeroTokenPricing: freeInfo.hasZeroTokenPricing,
 			hasNonZeroExtraPricing: freeInfo.hasNonZeroExtraPricing,
+			pricingPresent: freeInfo.pricingPresent,
+			hasPositiveTokenPricing: freeInfo.hasPositiveTokenPricing,
 		});
 	}
 
