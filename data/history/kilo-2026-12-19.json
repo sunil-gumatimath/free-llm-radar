@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-19",
+  "capturedAt": "2026-12-19T13:09:57.941Z",
+  "provider": "kilo",
+  "source": "https://api.kilo.ai/api/gateway/models",
+  "catalogCount": 477,
+  "freeIds": [
+    "kilo-auto/free",
+    "liquid/lfm-3-1.7b:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "openrouter/free",
+    "prime-intellect/intellect-4:free",
+    "recursive/flint-v1.1:free",
+    "scaledown/toolcall-fast:free",
+    "scaledown/toolcall:free",
+    "stealth/glyph-cluster",
+    "upstage/solar-mini-4-5-free",
+    "~recursive/flint-latest:free"
+  ],
+  "revokedIds": [
+    "baidu/ernie-5.5-flash-preview:free",
+    "inclusionai/ling-3.0-flash-fin:free",
+    "inclusionai/ling-3.0-flash:free",
+    "inclusionai/ling-3.1-flash",
+    "thinkingmachines/inkling-2-small:free"
+  ],
+  "events": []
+}

@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>free-llm-radar — Free LLM Catalog Changelog</title>
+		<link>https://sunil-gumatimath.github.io/free-llm-radar</link>
+		<description>Automated discovery changelog for free LLM models, revocations, capability drift, and privacy changes.</description>
+		<lastBuildDate>Sat, 19 Dec 2026 13:09:58 GMT</lastBuildDate>
+		<atom:link href="https://sunil-gumatimath.github.io/free-llm-radar/feed.xml" rel="self" type="application/rss+xml" />
+		<item>
+			<title>[ADDED] openrouter/~recursive/flint-latest:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:~recursive/flint-latest:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: ~recursive/flint-latest:free (router, privacy=router)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/~z-ai/glm-latest:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:~z-ai/glm-latest:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: ~z-ai/glm-latest:free (router, privacy=router)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/google/gemma-4-26b-a4b-it:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:google/gemma-4-26b-a4b-it:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: google/gemma-4-26b-a4b-it:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/google/gemma-4-31b-it:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:google/gemma-4-31b-it:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: google/gemma-4-31b-it:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/liquid/lfm-3-1.7b:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:liquid/lfm-3-1.7b:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: liquid/lfm-3-1.7b:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/nvidia/nemotron-3-ultra-550b-a55b:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:nvidia/nemotron-3-ultra-550b-a55b:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3-ultra-550b-a55b:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/nvidia/nemotron-3.5-lightning:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:nvidia/nemotron-3.5-lightning:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3.5-lightning:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/nvidia/nemotron-3.5-super-vl:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:nvidia/nemotron-3.5-super-vl:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3.5-super-vl:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/openrouter/free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:openrouter/free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: openrouter/free (router, privacy=router)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/prime-intellect/intellect-4:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:prime-intellect/intellect-4:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: prime-intellect/intellect-4:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/recursive/flint-v1.1:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:recursive/flint-v1.1:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: recursive/flint-v1.1:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/scaledown/toolcall-fast:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:scaledown/toolcall-fast:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: scaledown/toolcall-fast:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/scaledown/toolcall:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:scaledown/toolcall:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: scaledown/toolcall:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] openrouter/z-ai/glm-5.3:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:z-ai/glm-5.3:free:2026-12-19T13:09:58.242Z</guid>
+			<pubDate>Sat, 19 Dec 2026 13:09:58 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: z-ai/glm-5.3:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/~recursive/flint-latest:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:~recursive/flint-latest:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: ~recursive/flint-latest:free (router, privacy=router)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/kilo-auto/free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:kilo-auto/free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: kilo-auto/free (router, privacy=logged-upstream)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/liquid/lfm-3-1.7b:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:liquid/lfm-3-1.7b:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: liquid/lfm-3-1.7b:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/nvidia/nemotron-3-ultra-550b-a55b:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:nvidia/nemotron-3-ultra-550b-a55b:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3-ultra-550b-a55b:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/nvidia/nemotron-3.5-lightning:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:nvidia/nemotron-3.5-lightning:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3.5-lightning:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/nvidia/nemotron-3.5-super-vl:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:nvidia/nemotron-3.5-super-vl:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: nvidia/nemotron-3.5-super-vl:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/openrouter/free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:openrouter/free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: openrouter/free (router, privacy=router)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/prime-intellect/intellect-4:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:prime-intellect/intellect-4:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: prime-intellect/intellect-4:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/recursive/flint-v1.1:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:recursive/flint-v1.1:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: recursive/flint-v1.1:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/scaledown/toolcall-fast:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:scaledown/toolcall-fast:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: scaledown/toolcall-fast:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/scaledown/toolcall:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:scaledown/toolcall:free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: scaledown/toolcall:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/stealth/glyph-cluster</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:stealth/glyph-cluster:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: stealth/glyph-cluster (chat, privacy=stealth)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/upstage/solar-mini-4-5-free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:upstage/solar-mini-4-5-free:2026-12-19T12:54:40.458Z</guid>
+			<pubDate>Sat, 19 Dec 2026 12:54:40 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: upstage/solar-mini-4-5-free (chat, privacy=standard)</description>
+		</item>
+	</channel>
+</rss>

@@ -1,0 +1,906 @@
+{
+  "schemaVersion": 1,
+  "provider": "openrouter",
+  "generatedAt": "2026-12-19T13:09:58.242Z",
+  "source": "https://openrouter.ai/api/v1/models",
+  "catalogCount": 479,
+  "models": [
+    {
+      "id": "~recursive/flint-latest:free",
+      "qualifiedId": "openrouter/~recursive/flint-latest:free",
+      "name": "Recursive: Flint Latest (free)",
+      "status": "active",
+      "kind": "router",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "router",
+      "toolOnly": false,
+      "contextLength": 262144,
+      "maxOutput": 235929,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Router",
+        "supportedParameters": [
+          "include_reasoning",
+          "logprobs",
+          "max_tokens",
+          "reasoning",
+          "response_format",
+          "seed",
+          "stop",
+          "temperature",
+          "tools",
+          "top_logprobs",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "router",
+        "structured-outputs",
+        "tools"
+      ]
+    },
+    {
+      "id": "~z-ai/glm-latest:free",
+      "qualifiedId": "openrouter/~z-ai/glm-latest:free",
+      "name": "Z.ai: GLM Latest (free)",
+      "status": "active",
+      "kind": "router",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "router",
+      "toolOnly": false,
+      "contextLength": 1048576,
+      "maxOutput": 943718,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Router",
+        "supportedParameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "max_tokens",
+          "min_p",
+          "presence_penalty",
+          "reasoning",
+          "reasoning_effort",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "router",
+        "structured-outputs",
+        "tools"
+      ]
+    },
+    {
+      "id": "google/gemma-4-26b-a4b-it:free",
+      "qualifiedId": "openrouter/google/gemma-4-26b-a4b-it:free",
+      "name": "Google: Gemma 4 26B A4B  (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 262144,
+      "maxOutput": 32768,
+      "advertised": {
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": true,
+        "inputModalities": [
+          "image",
+          "text",
+          "video"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Gemma",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "response_format",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools",
+        "vision"
+      ]
+    },
+    {
+      "id": "google/gemma-4-31b-it:free",
+      "qualifiedId": "openrouter/google/gemma-4-31b-it:free",
+      "name": "Google: Gemma 4 31B (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 262144,
+      "maxOutput": 32768,
+      "advertised": {
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": true,
+        "inputModalities": [
+          "image",
+          "text",
+          "video"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Gemma",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "response_format",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools",
+        "vision"
+      ]
+    },
+    {
+      "id": "liquid/lfm-3-1.7b:free",
+      "qualifiedId": "openrouter/liquid/lfm-3-1.7b:free",
+      "name": "LiquidAI: LFM3-1.7B (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 262144,
+      "maxOutput": 8192,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "logprobs",
+          "max_completion_tokens",
+          "max_tokens",
+          "min_p",
+          "presence_penalty",
+          "reasoning",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_logprobs",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools"
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "qualifiedId": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "name": "NVIDIA: Nemotron 3 Nano Omni (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 256000,
+      "maxOutput": 65536,
+      "advertised": {
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text",
+          "audio",
+          "image",
+          "video"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "tools",
+        "vision"
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "qualifiedId": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "name": "NVIDIA: Nemotron 3 Ultra (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 1000000,
+      "maxOutput": 65536,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "reasoning_effort",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "tools"
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-3.5-lightning:free",
+      "qualifiedId": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "name": "NVIDIA: Nemotron 3.5 Lightning (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 1000000,
+      "maxOutput": 65536,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Demoted from finance-tracker default due to inaccurate finance arithmetic despite valid chat.",
+      "tags": [
+        "reasoning",
+        "tools"
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "qualifiedId": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 1000000,
+      "maxOutput": 131072,
+      "advertised": {
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text",
+          "image",
+          "video"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "response_format",
+          "seed",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools",
+        "vision"
+      ]
+    },
+    {
+      "id": "openrouter/free",
+      "qualifiedId": "openrouter/openrouter/free",
+      "name": "Free Models Router",
+      "status": "active",
+      "kind": "router",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "router",
+      "toolOnly": false,
+      "contextLength": 200000,
+      "advertised": {
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text",
+          "image"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Router",
+        "supportedParameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "logprobs",
+          "max_completion_tokens",
+          "max_tokens",
+          "min_p",
+          "parallel_tool_calls",
+          "presence_penalty",
+          "reasoning",
+          "reasoning_effort",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_logprobs",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Routes to an unpredictable free OpenRouter model per request.",
+      "tags": [
+        "reasoning",
+        "router",
+        "structured-outputs",
+        "tools",
+        "vision"
+      ]
+    },
+    {
+      "id": "prime-intellect/intellect-4:free",
+      "qualifiedId": "openrouter/prime-intellect/intellect-4:free",
+      "name": "Prime Intellect: INTELLECT-4 (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 1048576,
+      "maxOutput": 131072,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "logprobs",
+          "max_tokens",
+          "parallel_tool_calls",
+          "reasoning",
+          "reasoning_effort",
+          "response_format",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_logprobs",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools"
+      ]
+    },
+    {
+      "id": "recursive/flint-v1.1:free",
+      "qualifiedId": "openrouter/recursive/flint-v1.1:free",
+      "name": "Recursive: Flint 1.1 (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 262144,
+      "maxOutput": 235929,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "include_reasoning",
+          "logprobs",
+          "max_tokens",
+          "reasoning",
+          "response_format",
+          "seed",
+          "stop",
+          "temperature",
+          "tools",
+          "top_logprobs",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Known in finance-tracker benchmarks to spend budget on reasoning when reasoning cannot be disabled.",
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools"
+      ]
+    },
+    {
+      "id": "scaledown/toolcall-fast:free",
+      "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
+      "name": "ScaleDown: Toolcall Fast (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": true,
+      "contextLength": 100000,
+      "maxOutput": 90000,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": false,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "tool_choice",
+          "tools"
+        ],
+        "toolOnlyHint": true
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
+      "tags": [
+        "tool-only",
+        "tools"
+      ]
+    },
+    {
+      "id": "scaledown/toolcall:free",
+      "qualifiedId": "openrouter/scaledown/toolcall:free",
+      "name": "ScaleDown: Toolcall (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": true,
+      "contextLength": 1000000,
+      "maxOutput": 900000,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": false,
+        "reasoningEffort": false,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "tool_choice",
+          "tools"
+        ],
+        "toolOnlyHint": true
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Constrained Decoding Model (CDM) — returns tool calls only, never answer text.",
+      "tags": [
+        "tool-only",
+        "tools"
+      ]
+    },
+    {
+      "id": "z-ai/glm-5.3:free",
+      "qualifiedId": "openrouter/z-ai/glm-5.3:free",
+      "name": "Z.ai: GLM 5.3 (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "pricing",
+      "privacyTier": "standard",
+      "toolOnly": false,
+      "contextLength": 1048576,
+      "maxOutput": 943718,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "supportedParameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "max_tokens",
+          "min_p",
+          "presence_penalty",
+          "reasoning",
+          "reasoning_effort",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastSeenAt": "2026-12-19T13:09:58.242Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "notes": "Known to require reasoning enabled (400s on reasoning: { enabled: false }).",
+      "tags": [
+        "reasoning",
+        "structured-outputs",
+        "tools"
+      ]
+    }
+  ],
+  "revoked": [],
+  "profiles": {
+    "coding-agent": [],
+    "finance-json": [],
+    "fast-chat": []
+  }
+}
