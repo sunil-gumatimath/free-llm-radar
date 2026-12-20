@@ -5,6 +5,13 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>free-llm-radar — Free LLM Status</title>
 	<style>
+		@font-face {
+			font-family: "Paper Mono";
+			src: url("fonts/PaperMono-Variable.woff2") format("woff2");
+			font-weight: 100 800;
+			font-style: normal;
+			font-display: swap;
+		}
 		:root {
 			color-scheme: dark;
 			--bg: #0b0f17;
@@ -16,15 +23,17 @@
 			--warn: #f59e0b;
 			--danger: #ef4444;
 			--info: #38bdf8;
+			--font-mono: "Paper Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 		}
 		* { box-sizing: border-box; }
 		body {
 			margin: 0;
-			font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+			font-family: var(--font-mono);
 			background: var(--bg);
 			color: var(--text);
 			line-height: 1.45;
 		}
+		input, select, button { font-family: inherit; }
 		.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
 		header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
 		h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
@@ -52,7 +61,7 @@
 		th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 		th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; background: #0f172a; }
 		tr:last-child td { border-bottom: none; }
-		code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.81rem; }
+		code { font-family: var(--font-mono); font-size: 0.81rem; }
 		.badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
 		.b-ok { background: rgba(16,185,129,.16); color: #6ee7b7; }
 		.b-warn { background: rgba(245,158,11,.18); color: #fcd34d; }
