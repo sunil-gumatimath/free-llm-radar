@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "provider": "kilo",
   "profile": "fast-chat",
-  "generatedAt": "2026-12-20T04:22:57.782Z",
+  "generatedAt": "2026-12-20T11:50:43.969Z",
   "source": "https://api.kilo.ai/api/gateway/models",
   "models": [],
   "entries": []
