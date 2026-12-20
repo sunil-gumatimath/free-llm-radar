@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>free-llm-radar — Free LLM Status</title>
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
 	<style>
 		@font-face {
 			font-family: "Paper Mono";
@@ -35,7 +36,9 @@
 		}
 		input, select, button { font-family: inherit; }
 		.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
-		header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+		header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+		.brand { display: inline-flex; align-items: center; gap: 10px; }
+		.brand-logo { width: 28px; height: 28px; display: block; flex-shrink: 0; }
 		h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
 		.meta { color: var(--muted); font-size: 0.85rem; }
 		.meta a { color: var(--info); text-decoration: none; margin-left: 12px; }
@@ -80,7 +83,10 @@
 <body>
 	<div class="wrap">
 		<header>
-			<h1>free-llm-radar</h1>
+			<div class="brand">
+				<img class="brand-logo" src="logo.svg" alt="" width="28" height="28">
+				<h1>free-llm-radar</h1>
+			</div>
 			<div class="meta">
 				Updated <span id="updated-at"></span>
 				<a href="v1/all.json">all.json</a>

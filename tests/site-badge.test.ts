@@ -85,9 +85,11 @@ describe("multi-provider site & badges", () => {
 		expect(html).toContain("esc(lat)");
 		expect(html).toContain("esc(up)");
 		expect(html).toContain("esc(fmtTok(m.contextLength))");
-		// Loads self-hosted Paper Mono variable webfont.
+		// Loads self-hosted Paper Mono variable webfont and project logo/favicon.
 		expect(html).toContain('font-family: "Paper Mono"');
 		expect(html).toContain('url("fonts/PaperMono-Variable.woff2")');
+		expect(html).toContain('href="favicon.svg"');
+		expect(html).toContain('src="logo.svg"');
 	});
 
 	test("strips invalid XML control chars, uses uniqueFreeCount, and escapes README backticks", () => {

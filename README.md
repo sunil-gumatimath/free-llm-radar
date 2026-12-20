@@ -1,4 +1,11 @@
-# free-llm-radar
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/logo.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./public/logo-light.svg">
+    <img src="./public/logo-light.svg" alt="free-llm-radar logo" width="36" height="36" align="absmiddle">
+  </picture>
+  &nbsp;free-llm-radar
+</h1>
 
 ![free-llm-radar](./public/badge.svg)
 ![Kilo free models](./public/badge-kilo.svg)

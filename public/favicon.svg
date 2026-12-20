@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <style>
+    .fg { fill: #111312; }
+    .ac { fill: #16a34a; }
+    @media (prefers-color-scheme: dark) {
+      .fg { fill: #e8ebe6; }
+      .ac { fill: #22c55e; }
+    }
+  </style>
+  <defs>
+    <mask id="cut">
+      <rect width="64" height="64" fill="#fff"/>
+      <line x1="32" y1="6" x2="32" y2="58" stroke="#000" stroke-width="2.8"/>
+      <line x1="6" y1="32" x2="58" y2="32" stroke="#000" stroke-width="2.8"/>
+      <rect x="37.2" y="18.2" width="6.8" height="6.8" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#cut)">
+    <path class="ac" d="M32 9 A23 23 0 0 1 55 32 L46.5 32 A14.5 14.5 0 0 0 32 17.5 Z"/>
+    <path class="fg" d="M55 32 A23 23 0 1 1 32 9 L32 17.5 A14.5 14.5 0 1 0 46.5 32 Z"/>
+    <path class="ac" d="M32 32 L32 19 A13 13 0 0 1 45 32 Z" fill-opacity="0.34"/>
+  </g>
+  <rect class="ac" x="38.6" y="19.6" width="4" height="4"/>
+  <circle class="fg" cx="32" cy="32" r="4.2"/>
+</svg>
