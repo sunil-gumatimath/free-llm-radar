@@ -31,6 +31,7 @@ export interface RadarConfig {
 	readmePath: string;
 	feedSiteUrl: string;
 	historyRetentionDays: number;
+	tombstoneRetentionDays: number;
 	maxEvents: number;
 	dryRun: boolean;
 }
@@ -76,6 +77,7 @@ const VALUE_FLAGS = new Set([
 	"public-dir",
 	"readme-path",
 	"feed-url",
+	"tombstone-retention-days",
 ]);
 
 const VALID_PROVIDERS = new Set<ProviderName>(["kilo", "openrouter"]);
@@ -474,6 +476,15 @@ export function loadConfig(
 		readmePath,
 		feedSiteUrl,
 		historyRetentionDays: envIntStrict(env, "RADAR_HISTORY_RETENTION_DAYS", 30, 1),
+		tombstoneRetentionDays:
+			values.get("tombstone-retention-days") !== undefined
+				? parseStrictInt(
+						values.get("tombstone-retention-days")!,
+						"--tombstone-retention-days",
+						1,
+						3650,
+					)
+				: envIntStrict(env, "RADAR_TOMBSTONE_RETENTION_DAYS", 180, 1, 3650),
 		maxEvents: envIntStrict(env, "RADAR_MAX_EVENTS", 200, 10),
 		dryRun: bools.get("dry-run") ?? envBoolStrict(env, "RADAR_DRY_RUN", false),
 	};

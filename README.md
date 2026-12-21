@@ -34,6 +34,7 @@ Built to keep downstream apps from drifting out of sync as free models rotate, g
 - **Fail-loud catalog guard:** aborts without overwriting `data/state.json` if an upstream `/models` call fails, returns empty, or shrinks below `50%` of the previous catalog count.
 - **Bounded probing:** hard timeout (`20s`), low `max_tokens` (`64–256`), concurrency cap (`1–4`), short-circuit on `401`/`402`/`404`/`429`, and `--skip-fresh-hours` on scheduled runs.
 - **Secret hygiene:** redacts configured API keys, `Bearer` tokens, `x-api-key` headers, and `sk-*` patterns before logging or persisting error snippets.
+- **Single-runner constraint:** `data/state.json` is read-modify-write with no lock — do not run concurrent `radar` commands against the same checkout (cron + manual overlap can lose state). CI serializes scheduled runs via a workflow concurrency group.
 - **Discovery-only CI fallback:** when `KILO_API_KEY` or `OPENROUTER_API_KEY` is unset, `radar:probe` and `radar:run` skip probing cleanly and still publish catalogs, feeds, badges, and the status page.
 
 ## Implementation Status

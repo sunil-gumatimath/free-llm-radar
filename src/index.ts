@@ -405,13 +405,19 @@ export async function validatePublishedOutputs(publicDir: string): Promise<numbe
 		}
 	}
 
-	// Require v1/profiles/ directory with all 3 profile JSON files.
+	// Profile JSONs are only emitted for providers that publish profiles (kilo
+	// today). Require the directory + all 3 profile files only when a profiles
+	// directory exists; a provider set without profile emitters must still pass.
 	const profilesDir = join(v1Dir, "profiles");
-	const profileFiles = (await readdir(profilesDir)).filter((f) => f.endsWith(".json"));
-	const expectedProfiles = PROFILE_NAMES.map((name) => `${name}.json`).sort();
-	for (const expected of expectedProfiles) {
-		if (!profileFiles.includes(expected)) {
-			throw new Error(`Missing required profile artifact v1/profiles/${expected}.`);
+	const profileDirExists = entries.includes("profiles");
+	let profileFiles: string[] = [];
+	if (profileDirExists) {
+		profileFiles = (await readdir(profilesDir)).filter((f) => f.endsWith(".json"));
+		const expectedProfiles = PROFILE_NAMES.map((name) => `${name}.json`).sort();
+		for (const expected of expectedProfiles) {
+			if (!profileFiles.includes(expected)) {
+				throw new Error(`Missing required profile artifact v1/profiles/${expected}.`);
+			}
 		}
 	}
 
@@ -494,6 +500,7 @@ async function main(): Promise<void> {
 				allowFreeCollapse: config.allowFreeCollapse,
 				unsafeDisableCatalogGuard: config.unsafeDisableCatalogGuard,
 				maxEvents: config.maxEvents,
+				tombstoneRetentionDays: config.tombstoneRetentionDays,
 			});
 
 			const catalogById = new Map(catalog.entries.map((entry) => [entry.id, entry]));
@@ -600,6 +607,7 @@ async function main(): Promise<void> {
 				allowFreeCollapse: config.allowFreeCollapse,
 				unsafeDisableCatalogGuard: config.unsafeDisableCatalogGuard,
 				maxEvents: config.maxEvents,
+				tombstoneRetentionDays: config.tombstoneRetentionDays,
 			});
 			const catalogById = new Map(catalog.entries.map((entry) => [entry.id, entry]));
 			await applyProbes(

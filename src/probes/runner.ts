@@ -373,7 +373,12 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 				continue;
 			}
 			const catalogEntry = catalogById.get(model.id);
-			if (!catalogEntry) return;
+			if (!catalogEntry) {
+				// Queue is pre-filtered against the same catalogById, but never
+				// silently drop the rest of this worker's share if that changes.
+				skipped.push({ id: model.id, reason: "absent from live catalog" });
+				continue;
+			}
 			assertFreeForProbe(catalogEntry, state);
 			const guardState = { blocked: false };
 			const result = await probeSingleModel(

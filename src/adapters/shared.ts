@@ -232,10 +232,19 @@ export function mergeDuplicateEntries(
 				? Math.min(existing.maxOutput, candidate.maxOutput)
 				: (base.maxOutput ?? existing.maxOutput ?? candidate.maxOutput),
 		free: existing.free && candidate.free,
-		hasZeroTokenPricing: existing.hasZeroTokenPricing && candidate.hasZeroTokenPricing,
+		hasZeroTokenPricing:
+			existing.pricingPresent === true &&
+			candidate.pricingPresent === true &&
+			existing.hasZeroTokenPricing &&
+			candidate.hasZeroTokenPricing,
 		hasNonZeroExtraPricing:
 			existing.hasNonZeroExtraPricing || candidate.hasNonZeroExtraPricing,
-		pricingPresent: Boolean(existing.pricingPresent || candidate.pricingPresent),
+		// Pricing counts as "present" only when BOTH duplicates carry a pricing
+		// object; a copy without pricing must not veto a confirmed-zero sibling.
+		pricingPresent:
+			existing.pricingPresent === true && candidate.pricingPresent === true
+				? true
+				: undefined,
 		hasPositiveTokenPricing: Boolean(
 			existing.hasPositiveTokenPricing || candidate.hasPositiveTokenPricing,
 		),

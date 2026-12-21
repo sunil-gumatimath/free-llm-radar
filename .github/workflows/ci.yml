@@ -41,7 +41,7 @@ jobs:
 
       - name: Check published artifacts match current classification rules
         run: |
-          AS_OF="$(bun -e 'const s = await Bun.file("data/state.json").json(); const ts = Object.values(s.providers).map((p) => p.lastRunAt).sort(); console.log(ts[ts.length - 1]);')"
+          AS_OF="$(bun -e 'const s = await Bun.file("data/state.json").json(); const ts = Object.values(s.providers ?? {}).map((p) => p.lastRunAt).filter(Boolean).sort(); if (!ts.length) { console.error("state.json has no provider lastRunAt timestamps"); process.exit(1); } console.log(ts[ts.length - 1]);')"
           bun run radar:build -- --as-of="$AS_OF"
           git diff --exit-code -- data/state.json public README.md
           test -z "$(git ls-files --others --exclude-standard -- data/state.json public)"

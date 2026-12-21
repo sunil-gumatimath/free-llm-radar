@@ -141,14 +141,15 @@ describe("schema validator", () => {
 		mutatedState.activeModels[firstKey].free = false;
 		expect(() => buildProviderOutput(mutatedState)).toThrow(/non-free model/);
 
-		// validatePublishedOutputs requires profiles/ directory + all 3 profiles + cross-file consistency.
+		// Profile JSONs are validated only when v1/profiles/ exists; provider sets
+		// without profile emitters must still pass.
 		const dir = await mkdtemp(join(tmpdir(), "radar-validate-cross-"));
 		try {
 			const allOut = buildAllProvidersOutput([state]);
 			await mkdir(join(dir, "v1"), { recursive: true });
 			await writeFile(join(dir, "v1", "kilo.json"), JSON.stringify(valid));
 			await writeFile(join(dir, "v1", "all.json"), JSON.stringify(allOut));
-			await expect(validatePublishedOutputs(dir)).rejects.toThrow(/ENOENT|profiles/);
+			expect(await validatePublishedOutputs(dir)).toBe(2);
 
 			await mkdir(join(dir, "v1", "profiles"), { recursive: true });
 			for (const profile of ["coding-agent", "finance-json", "fast-chat"] as const) {

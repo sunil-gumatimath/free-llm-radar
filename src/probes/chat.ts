@@ -15,6 +15,9 @@ export async function probeChatText(
 		],
 		max_tokens: 64,
 		temperature: 0,
+		// Disable hidden reasoning so reasoning-by-default models cannot burn the
+		// whole token budget before emitting text (matches json-math/reasoning probes).
+		reasoning: { enabled: false },
 	});
 
 	if (!result.ok) {

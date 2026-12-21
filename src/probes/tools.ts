@@ -37,6 +37,7 @@ export async function probeToolCall(
 		tool_choice: "auto",
 		max_tokens: 128,
 		temperature: 0,
+		reasoning: { enabled: false },
 	});
 
 	if (!first.ok) {
@@ -109,6 +110,7 @@ export async function probeToolCall(
 		tools: [WEATHER_TOOL],
 		max_tokens: 128,
 		temperature: 0,
+		reasoning: { enabled: false },
 	});
 
 	if (

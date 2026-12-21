@@ -33,6 +33,12 @@ export interface ReconcileInput {
 	allowFreeCollapse?: boolean;
 	unsafeDisableCatalogGuard?: boolean;
 	maxEvents?: number;
+	/**
+	 * Days after which `removed_from_catalog` tombstones are dropped. Paid-flip
+	 * and suffix-trap tombstones are never expired (they remain load-bearing for
+	 * the cost gate). Default 180.
+	 */
+	tombstoneRetentionDays?: number;
 }
 
 export interface ReconcileResult {
@@ -234,6 +240,7 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 		allowFreeCollapse = false,
 		unsafeDisableCatalogGuard = false,
 		maxEvents = 200,
+		tombstoneRetentionDays = 180,
 	} = input;
 
 	const dedupedEntries = dedupeCatalogEntries(rawCatalog.entries);
@@ -433,6 +440,23 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 					},
 				),
 			);
+		}
+	}
+
+	// Expire stale "removed_from_catalog" tombstones so revoked map cannot grow
+	// without bound. `flipped_paid` entries persist: they are the only record
+	// that keeps a paid model out of the probe path. Re-seeded overrides are
+	// re-added every run, so pruning them here is harmless.
+	if (tombstoneRetentionDays > 0 && Number.isFinite(tombstoneRetentionDays)) {
+		const cutoffMs = Date.parse(nowIso) - tombstoneRetentionDays * 86_400_000;
+		if (Number.isFinite(cutoffMs)) {
+			for (const [id, entry] of nextRevokedMap) {
+				if (entry.reason !== "removed_from_catalog") continue;
+				const detectedMs = Date.parse(entry.detectedAt);
+				if (Number.isFinite(detectedMs) && detectedMs < cutoffMs) {
+					nextRevokedMap.delete(id);
+				}
+			}
 		}
 	}
 
