@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-21T04:50:24.524Z** | Catalog total: **475** | Free active: **14** | Revoked tombstones: **5**
+Last discovered: **2026-12-21T14:41:00.856Z** | Catalog total: **473** | Free active: **15** | Revoked tombstones: **5**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -153,6 +153,7 @@ Last discovered: **2026-12-21T04:50:24.524Z** | Catalog total: **475** | Free ac
 | `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
 | `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
+| `reflection/beam-contributor` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `scaledown/toolcall-fast:free` | chat | logged-upstream | 100K | 90K | — | — | — | — | — | — | — | tool-only; may train on prompts; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
 | `scaledown/toolcall:free` | chat | logged-upstream | 1M | 900K | — | — | — | — | — | — | — | tool-only; may train on prompts; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `stealth/glyph-cluster` | chat | stealth | 256K | 256K | — | — | — | — | — | — | — | may train on prompts; Anonymous early-access reasoning model; prompts and outputs are retained by the provider. |
@@ -170,7 +171,7 @@ Last discovered: **2026-12-21T04:50:24.524Z** | Catalog total: **475** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-21T04:50:24.624Z** | Catalog total: **480** | Free active: **15** | Revoked tombstones: **0**
+Last discovered: **2026-12-21T14:41:00.928Z** | Catalog total: **482** | Free active: **15** | Revoked tombstones: **0**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
