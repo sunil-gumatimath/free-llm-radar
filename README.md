@@ -23,8 +23,8 @@ Built to keep downstream apps from drifting out of sync as free models rotate, g
 
 - **Multi-provider discovery:** Common `ProviderAdapter` interface with **Kilo** (`isFree` authoritative, strict pricing fallback) and **OpenRouter** (strict zero token pricing + zero extra fee check; filters out `google/lyria-*` per-request fees).
 - **Edge-case classification:** Tags `kind` (`chat`, `router`, `moderation`, `audio`, `image`), `privacyTier` (`standard`, `router`, `stealth`, `logged-upstream`), `toolOnly` hints, and raw `mayTrainOnYourPrompts` disclosures, with manual overrides in `data/overrides.json`.
-- **Persistent `revoked` tombstones:** Tracks `flipped_paid` and `removed_from_catalog` models — including proactive `:free` / `-free` suffix-trap detection — instead of silently deleting them.
-- **Double-gated live probes:** Refuses to probe unless live catalog confirms `$0` and the model is not tombstoned (no paid-probe override flag exists). Router models are never probed, each provider run is capped at 150 live HTTP requests (including auth retries), and a 401/402/429 aborts the rest of that provider's sweep without overwriting complete prior snapshots or penalizing 7-day health. Covers `chat`, `tools` (+ round-trip), `reasoning: { enabled: false }` (+ effort vocabulary), finance JSON extraction & arithmetic, and 16×16 PNG `vision`.
+- **Persistent `revoked` tombstones:** Tracks `flipped_paid` and `removed_from_catalog` models — including proactive `:free` / `-free` suffix-trap detection — instead of silently deleting them. `flipped_paid` tombstones never expire; `removed_from_catalog` tombstones age out after `RADAR_TOMBSTONE_RETENTION_DAYS` (default `180`, `0` disables).
+- **Double-gated live probes:** Refuses to probe unless live catalog confirms `$0` and the model is not tombstoned (no paid-probe override flag exists). Router models are never probed, each provider run is capped at 150 live HTTP requests (including auth retries), and a 401/402/429 aborts the rest of that provider's sweep without overwriting complete prior snapshots or penalizing 7-day health. All inference probes send `reasoning: { enabled: false }` where supported so reasoning-by-default models cannot burn the token budget on hidden reasoning. Covers `chat`, `tools` (+ round-trip), `reasoning: { enabled: false }` (+ effort vocabulary), finance JSON extraction & arithmetic, and 16×16 PNG `vision`.
 - **Health & flap-resistant profiles:** Tracks rolling 7-day uptime, p50/p95 latency, and 429 hits. Ranks `coding-agent`, `finance-json`, and `fast-chat` profiles, tolerating 1 transient failure before demoting on 2 consecutive failures (immediate drop on revoked, policy violation, or `404`).
 - **Schema validation & static UI:** Zero-dependency validator (`src/validate.ts`), self-contained dark-mode status page (`public/index.html`) with filters and diff timeline, RSS 2.0 changelog, and SVG/Shields.io endpoint badges.
 
@@ -39,7 +39,7 @@ Built to keep downstream apps from drifting out of sync as free models rotate, g
 
 ## Implementation Status
 
-All 4 phases of [PLAN.md](./PLAN.md) are implemented:
+All planned phases are implemented:
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -70,11 +70,19 @@ bun run check            # Format check, lint, typecheck, and offline tests
 - `OPENROUTER_API_KEY` — optional for `/models` discovery; required for live OpenRouter probes (`Authorization: Bearer`).
 - `RADAR_PROBE_TIMEOUT_MS` — per-probe timeout in ms (default `20000`).
 - `RADAR_PROBE_CONCURRENCY` — concurrent models probed (default `2`, clamped `1–4`).
+- `RADAR_PROBE_MAX_REQUESTS` — hard cap on live HTTP inference requests per provider sweep, counting retries (default `150`; CLI `--max-requests=...`).
+- `RADAR_PROBE_MAX_DURATION_MS` — wall-clock deadline per provider sweep (default `300000`).
+- `RADAR_FETCH_TIMEOUT_MS` — catalog fetch timeout in ms (default `20000`).
 - `RADAR_PROBE_FRESH_HOURS` — skip healthy unchanged models probed within this window (`0` for `radar:probe`, `20` for `radar:run`; CLI `--skip-fresh-hours=...`).
+- `RADAR_MAX_PROVIDER_AGE_HOURS` — max age of a provider snapshot before artifacts warn (default `48`).
+- `RADAR_HISTORY_RETENTION_DAYS` — daily snapshot retention (default `30`).
+- `RADAR_MAX_EVENTS` — rolling changelog cap in `state.json` (default `200`).
+- `RADAR_MIN_FREE_RATIO` / `RADAR_MIN_FREE_COUNT` / `RADAR_MIN_CUMULATIVE_FREE_RATIO` — additional fail-loud free-count floors (CLI `--min-free-ratio=...`, `--min-free-count=...`, `--min-cumulative-free-ratio=...`).
 - `RADAR_ALLOW_STEALTH_CODING` — opt `stealth/*` models into `coding-agent` profile (default `false`; CLI `--allow-stealth`).
 - `RADAR_ALLOW_TRAIN_CODING` — opt `mayTrainOnYourPrompts: true` models into `coding-agent` profile (default `false`; CLI `--allow-train-on-prompts`).
 - `RADAR_MIN_CATALOG_RATIO` — fail-loud guard threshold against truncated catalogs (default `0.5`; CLI `--min-catalog-ratio=...`).
 - `RADAR_DATA_DIR` / `RADAR_PUBLIC_DIR` / `RADAR_README_PATH` — path overrides.
+- `RADAR_TOMBSTONE_RETENTION_DAYS` — days before `removed_from_catalog` tombstones expire (default `180`; CLI `--tombstone-retention-days=...`).
 - `--dry-run` — run discovery/probing without writing files.
 - `--models=id1,id2` — limit probing to specific free model IDs (still strictly cost-gated).
 

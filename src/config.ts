@@ -481,10 +481,10 @@ export function loadConfig(
 				? parseStrictInt(
 						values.get("tombstone-retention-days")!,
 						"--tombstone-retention-days",
-						1,
+						0,
 						3650,
 					)
-				: envIntStrict(env, "RADAR_TOMBSTONE_RETENTION_DAYS", 180, 1, 3650),
+				: envIntStrict(env, "RADAR_TOMBSTONE_RETENTION_DAYS", 180, 0, 3650),
 		maxEvents: envIntStrict(env, "RADAR_MAX_EVENTS", 200, 10),
 		dryRun: bools.get("dry-run") ?? envBoolStrict(env, "RADAR_DRY_RUN", false),
 	};
