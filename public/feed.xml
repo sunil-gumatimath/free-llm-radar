@@ -4,8 +4,24 @@
 		<title>free-llm-radar — Free LLM Catalog Changelog</title>
 		<link>https://sunil-gumatimath.github.io/free-llm-radar</link>
 		<description>Automated discovery changelog for free LLM models, revocations, capability drift, and privacy changes.</description>
-		<lastBuildDate>Tue, 22 Dec 2026 13:44:42 GMT</lastBuildDate>
+		<lastBuildDate>Tue, 22 Dec 2026 22:51:31 GMT</lastBuildDate>
 		<atom:link href="https://sunil-gumatimath.github.io/free-llm-radar/feed.xml" rel="self" type="application/rss+xml" />
+		<item>
+			<title>[REMOVED] openrouter/scaledown/toolcall-fast:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:removed:scaledown/toolcall-fast:free:2026-12-22T22:51:31.141Z</guid>
+			<pubDate>Tue, 22 Dec 2026 22:51:31 GMT</pubDate>
+			<category>removed</category>
+			<description>Removed from catalog: scaledown/toolcall-fast:free (paid counterpart scaledown/toolcall-fast exists)</description>
+		</item>
+		<item>
+			<title>[REMOVED] kilo/scaledown/toolcall-fast:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:removed:scaledown/toolcall-fast:free:2026-12-22T22:51:31.005Z</guid>
+			<pubDate>Tue, 22 Dec 2026 22:51:31 GMT</pubDate>
+			<category>removed</category>
+			<description>Removed from catalog: scaledown/toolcall-fast:free (paid counterpart scaledown/toolcall-fast exists)</description>
+		</item>
 		<item>
 			<title>[ADDED] openrouter/particle-ai/particle-1:free</title>
 			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>

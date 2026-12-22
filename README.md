@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-22T13:44:42.853Z** | Catalog total: **481** | Free active: **16** | Revoked tombstones: **5**
+Last discovered: **2026-12-22T22:51:31.005Z** | Catalog total: **479** | Free active: **15** | Revoked tombstones: **6**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -155,7 +155,6 @@ Last discovered: **2026-12-22T13:44:42.853Z** | Catalog total: **481** | Free ac
 | `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `reflection/beam-contributor` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
-| `scaledown/toolcall-fast:free` | chat | logged-upstream | 100K | 90K | — | — | — | — | — | — | — | tool-only; may train on prompts; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
 | `scaledown/toolcall:free` | chat | logged-upstream | 1M | 900K | — | — | — | — | — | — | — | tool-only; may train on prompts; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `stealth/glyph-cluster` | chat | stealth | 256K | 256K | — | — | — | — | — | — | — | may train on prompts; Anonymous early-access reasoning model; prompts and outputs are retained by the provider. |
 | `upstage/solar-mini-4-5-free` | chat | logged-upstream | 524K | 131K | — | — | — | — | — | — | — | may train on prompts |
@@ -164,6 +163,7 @@ Last discovered: **2026-12-22T13:44:42.853Z** | Catalog total: **481** | Free ac
 
 | Model ID | Reason | Detected | Free Suffix Trap | Note |
 | --- | --- | --- | :---: | --- |
+| `scaledown/toolcall-fast:free` | removed_from_catalog | 2026-12-22 | yes | Removed from free catalog; paid counterpart scaledown/toolcall-fast is present. |
 | `baidu/ernie-5.5-flash-preview:free` | flipped_paid | 2026-12-15 | yes | Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview). |
 | `inclusionai/ling-3.0-flash-fin:free` | removed_from_catalog | 2026-12-15 | yes | Retired from the free catalog. |
 | `inclusionai/ling-3.0-flash:free` | removed_from_catalog | 2026-12-15 | yes | Retired previous default model. |
@@ -172,7 +172,7 @@ Last discovered: **2026-12-22T13:44:42.853Z** | Catalog total: **481** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-22T13:44:42.956Z** | Catalog total: **489** | Free active: **16** | Revoked tombstones: **0**
+Last discovered: **2026-12-22T22:51:31.141Z** | Catalog total: **488** | Free active: **15** | Revoked tombstones: **1**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -189,7 +189,12 @@ Last discovered: **2026-12-22T13:44:42.956Z** | Catalog total: **489** | Free ac
 | `particle-ai/particle-1:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | — |
 | `prime-intellect/intellect-4:free` | chat | standard | 1.0M | 131K | — | — | — | — | — | — | — | — |
 | `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
-| `scaledown/toolcall-fast:free` | chat | standard | 100K | 90K | — | — | — | — | — | — | — | tool-only; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |
 | `scaledown/toolcall:free` | chat | standard | 1M | 900K | — | — | — | — | — | — | — | tool-only; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `z-ai/glm-5.3:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | Known to require reasoning enabled (400s on reasoning: { enabled: false }). |
+
+#### Revoked Tombstones (OpenRouter)
+
+| Model ID | Reason | Detected | Free Suffix Trap | Note |
+| --- | --- | --- | :---: | --- |
+| `scaledown/toolcall-fast:free` | removed_from_catalog | 2026-12-22 | yes | Removed from free catalog; paid counterpart scaledown/toolcall-fast is present. |
 <!-- RADAR:TABLE:END -->

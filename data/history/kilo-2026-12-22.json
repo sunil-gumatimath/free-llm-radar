@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-22",
-  "capturedAt": "2026-12-22T13:44:42.853Z",
+  "capturedAt": "2026-12-22T22:51:31.005Z",
   "provider": "kilo",
   "source": "https://api.kilo.ai/api/gateway/models",
-  "catalogCount": 481,
+  "catalogCount": 479,
   "freeIds": [
     "kilo-auto/free",
     "liquid/lfm-3-1.7b:free",
@@ -17,7 +17,6 @@
     "prime-intellect/intellect-4:free",
     "recursive/flint-v1.1:free",
     "reflection/beam-contributor",
-    "scaledown/toolcall-fast:free",
     "scaledown/toolcall:free",
     "stealth/glyph-cluster",
     "upstage/solar-mini-4-5-free",
@@ -28,9 +27,23 @@
     "inclusionai/ling-3.0-flash-fin:free",
     "inclusionai/ling-3.0-flash:free",
     "inclusionai/ling-3.1-flash",
+    "scaledown/toolcall-fast:free",
     "thinkingmachines/inkling-2-small:free"
   ],
   "events": [
+    {
+      "id": "kilo:removed:scaledown/toolcall-fast:free:2026-12-22T22:51:31.005Z",
+      "kind": "removed",
+      "provider": "kilo",
+      "modelId": "scaledown/toolcall-fast:free",
+      "qualifiedId": "kilo/scaledown/toolcall-fast:free",
+      "detectedAt": "2026-12-22T22:51:31.005Z",
+      "summary": "Removed from catalog: scaledown/toolcall-fast:free (paid counterpart scaledown/toolcall-fast exists)",
+      "details": {
+        "looksFreeBySuffix": true,
+        "paidCounterpartId": "scaledown/toolcall-fast"
+      }
+    },
     {
       "id": "kilo:added:particle-ai/particle-1:free:2026-12-22T13:44:42.853Z",
       "kind": "added",

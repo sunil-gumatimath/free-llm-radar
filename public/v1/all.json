@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T13:44:42.853Z",
-  "oldestProviderAt": "2026-12-22T13:44:42.853Z",
+  "generatedAt": "2026-12-22T22:51:31.005Z",
+  "oldestProviderAt": "2026-12-22T22:51:31.005Z",
   "staleProviders": [],
   "summary": {
     "providerCount": 2,
-    "activeFreeCount": 32,
-    "uniqueFreeCount": 20,
-    "revokedCount": 5,
+    "activeFreeCount": 30,
+    "uniqueFreeCount": 19,
+    "revokedCount": 7,
     "probeVerifiedCount": 0
   },
   "providers": {
     "kilo": {
       "schemaVersion": 1,
       "provider": "kilo",
-      "generatedAt": "2026-12-22T13:44:42.853Z",
+      "generatedAt": "2026-12-22T22:51:31.005Z",
       "source": "https://api.kilo.ai/api/gateway/models",
-      "catalogCount": 481,
+      "catalogCount": 479,
       "models": [
         {
           "id": "~recursive/flint-latest:free",
@@ -62,7 +62,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -108,6 +108,7 @@
             "mayTrainOnYourPrompts": true,
             "autoRoutingModels": [
               "nvidia/nemotron-3.5-super-vl:free",
+              "reflection/beam-contributor",
               "upstage/solar-mini-4-5-free"
             ],
             "supportedParameters": [
@@ -121,7 +122,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -190,7 +191,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -250,7 +251,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -308,7 +309,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -364,7 +365,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -425,7 +426,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -497,7 +498,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -571,7 +572,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-22T13:44:42.853Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -634,7 +635,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -694,7 +695,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -753,7 +754,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-21T14:41:00.856Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -766,58 +767,6 @@
             "logged-upstream",
             "reasoning",
             "structured-outputs",
-            "tools"
-          ]
-        },
-        {
-          "id": "scaledown/toolcall-fast:free",
-          "qualifiedId": "kilo/scaledown/toolcall-fast:free",
-          "name": "ScaleDown: Toolcall Fast (free)",
-          "status": "active",
-          "kind": "chat",
-          "free": true,
-          "freeSource": "isFree",
-          "privacyTier": "logged-upstream",
-          "toolOnly": true,
-          "contextLength": 100000,
-          "maxOutput": 90000,
-          "advertised": {
-            "tools": true,
-            "vision": false,
-            "reasoning": false,
-            "reasoningEffort": false,
-            "structuredOutputs": false,
-            "responseFormat": false,
-            "inputModalities": [
-              "text"
-            ],
-            "outputModalities": [
-              "text"
-            ],
-            "tokenizer": "Other",
-            "mayTrainOnYourPrompts": true,
-            "supportedParameters": [
-              "tool_choice",
-              "tools"
-            ],
-            "toolOnlyHint": true
-          },
-          "probes": null,
-          "health": {
-            "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
-            "lastProbedAt": null,
-            "successRate7d": null,
-            "rateLimitHits7d": null,
-            "latencyP50Ms": null,
-            "latencyP95Ms": null,
-            "consecutiveFailures": 0,
-            "lastOkAt": null
-          },
-          "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
-          "tags": [
-            "logged-upstream",
-            "tool-only",
             "tools"
           ]
         },
@@ -857,7 +806,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -913,7 +862,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -967,7 +916,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2026-12-22T13:44:42.853Z",
+            "lastSeenAt": "2026-12-22T22:51:31.005Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -984,6 +933,14 @@
         }
       ],
       "revoked": [
+        {
+          "id": "scaledown/toolcall-fast:free",
+          "qualifiedId": "kilo/scaledown/toolcall-fast:free",
+          "reason": "removed_from_catalog",
+          "detectedAt": "2026-12-22T22:51:31.005Z",
+          "looksFreeBySuffix": true,
+          "note": "Removed from free catalog; paid counterpart scaledown/toolcall-fast is present."
+        },
         {
           "id": "baidu/ernie-5.5-flash-preview:free",
           "qualifiedId": "kilo/baidu/ernie-5.5-flash-preview:free",
@@ -1034,9 +991,9 @@
     "openrouter": {
       "schemaVersion": 1,
       "provider": "openrouter",
-      "generatedAt": "2026-12-22T13:44:42.956Z",
+      "generatedAt": "2026-12-22T22:51:31.141Z",
       "source": "https://openrouter.ai/api/v1/models",
-      "catalogCount": 489,
+      "catalogCount": 488,
       "models": [
         {
           "id": "~recursive/flint-latest:free",
@@ -1081,7 +1038,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1146,7 +1103,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1205,7 +1162,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1264,7 +1221,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1331,7 +1288,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1389,7 +1346,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1445,7 +1402,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1499,7 +1456,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1558,7 +1515,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1628,7 +1585,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1700,7 +1657,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-22T13:44:42.956Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1761,7 +1718,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1819,7 +1776,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1832,56 +1789,6 @@
           "tags": [
             "reasoning",
             "structured-outputs",
-            "tools"
-          ]
-        },
-        {
-          "id": "scaledown/toolcall-fast:free",
-          "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
-          "name": "ScaleDown: Toolcall Fast (free)",
-          "status": "active",
-          "kind": "chat",
-          "free": true,
-          "freeSource": "pricing",
-          "privacyTier": "standard",
-          "toolOnly": true,
-          "contextLength": 100000,
-          "maxOutput": 90000,
-          "advertised": {
-            "tools": true,
-            "vision": false,
-            "reasoning": false,
-            "reasoningEffort": false,
-            "structuredOutputs": false,
-            "responseFormat": false,
-            "inputModalities": [
-              "text"
-            ],
-            "outputModalities": [
-              "text"
-            ],
-            "tokenizer": "Other",
-            "supportedParameters": [
-              "tool_choice",
-              "tools"
-            ],
-            "toolOnlyHint": true
-          },
-          "probes": null,
-          "health": {
-            "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
-            "lastProbedAt": null,
-            "successRate7d": null,
-            "rateLimitHits7d": null,
-            "latencyP50Ms": null,
-            "latencyP95Ms": null,
-            "consecutiveFailures": 0,
-            "lastOkAt": null
-          },
-          "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
-          "tags": [
-            "tool-only",
             "tools"
           ]
         },
@@ -1920,7 +1827,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1984,7 +1891,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2026-12-22T13:44:42.956Z",
+            "lastSeenAt": "2026-12-22T22:51:31.141Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -2001,7 +1908,16 @@
           ]
         }
       ],
-      "revoked": [],
+      "revoked": [
+        {
+          "id": "scaledown/toolcall-fast:free",
+          "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
+          "reason": "removed_from_catalog",
+          "detectedAt": "2026-12-22T22:51:31.141Z",
+          "looksFreeBySuffix": true,
+          "note": "Removed from free catalog; paid counterpart scaledown/toolcall-fast is present."
+        }
+      ],
       "profiles": {
         "coding-agent": [],
         "finance-json": [],
@@ -2054,7 +1970,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2102,6 +2018,7 @@
         "mayTrainOnYourPrompts": true,
         "autoRoutingModels": [
           "nvidia/nemotron-3.5-super-vl:free",
+          "reflection/beam-contributor",
           "upstage/solar-mini-4-5-free"
         ],
         "supportedParameters": [
@@ -2115,7 +2032,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2186,7 +2103,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2248,7 +2165,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2308,7 +2225,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2366,7 +2283,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2429,7 +2346,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2503,7 +2420,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2579,7 +2496,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.853Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2644,7 +2561,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2706,7 +2623,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2767,7 +2684,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-21T14:41:00.856Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2780,60 +2697,6 @@
         "logged-upstream",
         "reasoning",
         "structured-outputs",
-        "tools"
-      ],
-      "provider": "kilo",
-      "profiles": []
-    },
-    {
-      "id": "scaledown/toolcall-fast:free",
-      "qualifiedId": "kilo/scaledown/toolcall-fast:free",
-      "name": "ScaleDown: Toolcall Fast (free)",
-      "status": "active",
-      "kind": "chat",
-      "free": true,
-      "freeSource": "isFree",
-      "privacyTier": "logged-upstream",
-      "toolOnly": true,
-      "contextLength": 100000,
-      "maxOutput": 90000,
-      "advertised": {
-        "tools": true,
-        "vision": false,
-        "reasoning": false,
-        "reasoningEffort": false,
-        "structuredOutputs": false,
-        "responseFormat": false,
-        "inputModalities": [
-          "text"
-        ],
-        "outputModalities": [
-          "text"
-        ],
-        "tokenizer": "Other",
-        "mayTrainOnYourPrompts": true,
-        "supportedParameters": [
-          "tool_choice",
-          "tools"
-        ],
-        "toolOnlyHint": true
-      },
-      "probes": null,
-      "health": {
-        "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
-        "lastProbedAt": null,
-        "successRate7d": null,
-        "rateLimitHits7d": null,
-        "latencyP50Ms": null,
-        "latencyP95Ms": null,
-        "consecutiveFailures": 0,
-        "lastOkAt": null
-      },
-      "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
-      "tags": [
-        "logged-upstream",
-        "tool-only",
         "tools"
       ],
       "provider": "kilo",
@@ -2875,7 +2738,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2933,7 +2796,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2989,7 +2852,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-22T13:44:42.853Z",
+        "lastSeenAt": "2026-12-22T22:51:31.005Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3049,7 +2912,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3116,7 +2979,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3177,7 +3040,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3238,7 +3101,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3307,7 +3170,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3367,7 +3230,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3425,7 +3288,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3481,7 +3344,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3542,7 +3405,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3614,7 +3477,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3688,7 +3551,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.956Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3751,7 +3614,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3811,7 +3674,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3824,58 +3687,6 @@
       "tags": [
         "reasoning",
         "structured-outputs",
-        "tools"
-      ],
-      "provider": "openrouter",
-      "profiles": []
-    },
-    {
-      "id": "scaledown/toolcall-fast:free",
-      "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
-      "name": "ScaleDown: Toolcall Fast (free)",
-      "status": "active",
-      "kind": "chat",
-      "free": true,
-      "freeSource": "pricing",
-      "privacyTier": "standard",
-      "toolOnly": true,
-      "contextLength": 100000,
-      "maxOutput": 90000,
-      "advertised": {
-        "tools": true,
-        "vision": false,
-        "reasoning": false,
-        "reasoningEffort": false,
-        "structuredOutputs": false,
-        "responseFormat": false,
-        "inputModalities": [
-          "text"
-        ],
-        "outputModalities": [
-          "text"
-        ],
-        "tokenizer": "Other",
-        "supportedParameters": [
-          "tool_choice",
-          "tools"
-        ],
-        "toolOnlyHint": true
-      },
-      "probes": null,
-      "health": {
-        "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
-        "lastProbedAt": null,
-        "successRate7d": null,
-        "rateLimitHits7d": null,
-        "latencyP50Ms": null,
-        "latencyP95Ms": null,
-        "consecutiveFailures": 0,
-        "lastOkAt": null
-      },
-      "notes": "Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only.",
-      "tags": [
-        "tool-only",
         "tools"
       ],
       "provider": "openrouter",
@@ -3916,7 +3727,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3982,7 +3793,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-22T13:44:42.956Z",
+        "lastSeenAt": "2026-12-22T22:51:31.141Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -4002,6 +3813,24 @@
     }
   ],
   "revoked": [
+    {
+      "id": "scaledown/toolcall-fast:free",
+      "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
+      "reason": "removed_from_catalog",
+      "detectedAt": "2026-12-22T22:51:31.141Z",
+      "looksFreeBySuffix": true,
+      "note": "Removed from free catalog; paid counterpart scaledown/toolcall-fast is present.",
+      "provider": "openrouter"
+    },
+    {
+      "id": "scaledown/toolcall-fast:free",
+      "qualifiedId": "kilo/scaledown/toolcall-fast:free",
+      "reason": "removed_from_catalog",
+      "detectedAt": "2026-12-22T22:51:31.005Z",
+      "looksFreeBySuffix": true,
+      "note": "Removed from free catalog; paid counterpart scaledown/toolcall-fast is present.",
+      "provider": "kilo"
+    },
     {
       "id": "baidu/ernie-5.5-flash-preview:free",
       "qualifiedId": "kilo/baidu/ernie-5.5-flash-preview:free",
@@ -4049,6 +3878,32 @@
     }
   ],
   "events": [
+    {
+      "id": "openrouter:removed:scaledown/toolcall-fast:free:2026-12-22T22:51:31.141Z",
+      "kind": "removed",
+      "provider": "openrouter",
+      "modelId": "scaledown/toolcall-fast:free",
+      "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
+      "detectedAt": "2026-12-22T22:51:31.141Z",
+      "summary": "Removed from catalog: scaledown/toolcall-fast:free (paid counterpart scaledown/toolcall-fast exists)",
+      "details": {
+        "looksFreeBySuffix": true,
+        "paidCounterpartId": "scaledown/toolcall-fast"
+      }
+    },
+    {
+      "id": "kilo:removed:scaledown/toolcall-fast:free:2026-12-22T22:51:31.005Z",
+      "kind": "removed",
+      "provider": "kilo",
+      "modelId": "scaledown/toolcall-fast:free",
+      "qualifiedId": "kilo/scaledown/toolcall-fast:free",
+      "detectedAt": "2026-12-22T22:51:31.005Z",
+      "summary": "Removed from catalog: scaledown/toolcall-fast:free (paid counterpart scaledown/toolcall-fast exists)",
+      "details": {
+        "looksFreeBySuffix": true,
+        "paidCounterpartId": "scaledown/toolcall-fast"
+      }
+    },
     {
       "id": "openrouter:added:particle-ai/particle-1:free:2026-12-22T13:44:42.956Z",
       "kind": "added",
