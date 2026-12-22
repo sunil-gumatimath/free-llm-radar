@@ -7,7 +7,7 @@ export function assertPositiveFiniteBytes(value: number, label: string): number 
 	if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
 		throw new Error(`Invalid ${label}: expected positive finite byte limit.`);
 	}
-	return Math.floor(value);
+	return Math.max(1, Math.floor(value));
 }
 
 export function isRedirectStatus(status: number): boolean {

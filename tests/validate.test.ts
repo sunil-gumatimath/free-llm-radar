@@ -168,6 +168,33 @@ describe("schema validator", () => {
 			}
 			expect(await validatePublishedOutputs(dir)).toBe(5);
 
+			// Profile filename must match the embedded profile field.
+			await writeFile(
+				join(dir, "v1", "profiles", "coding-agent.json"),
+				JSON.stringify({
+					schemaVersion: 1,
+					provider: "kilo",
+					profile: "finance-json",
+					generatedAt: valid.generatedAt,
+					source: valid.source,
+					models: [],
+					entries: [],
+				}),
+			);
+			await expect(validatePublishedOutputs(dir)).rejects.toThrow(/Profile mismatch/);
+			await writeFile(
+				join(dir, "v1", "profiles", "coding-agent.json"),
+				JSON.stringify({
+					schemaVersion: 1,
+					provider: "kilo",
+					profile: "coding-agent",
+					generatedAt: valid.generatedAt,
+					source: valid.source,
+					models: [],
+					entries: [],
+				}),
+			);
+
 			// Mutating v1/kilo.json without updating all.json fails cross-file check.
 			await writeFile(
 				join(dir, "v1", "kilo.json"),

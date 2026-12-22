@@ -5,6 +5,8 @@ import { join } from "node:path";
 import {
 	assertSafeProviderName,
 	commitPublicDirectory,
+	loadState,
+	loadTrackedConsumers,
 	RADAR_MANIFEST_FILE,
 	replaceDirectoryAtomic,
 	validateOverridesObject,
@@ -143,6 +145,32 @@ describe("state validation & atomic swap", () => {
 			expect(await Bun.file(join(target, "CNAME")).text()).toBe("radar.example.com\n");
 		} finally {
 			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	test("rejects malformed tracked-consumers files", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "radar-tracked-"));
+		try {
+			await Bun.write(
+				join(dir, "tracked-consumers.json"),
+				JSON.stringify({
+					schemaVersion: 1,
+					consumers: [{ name: "broken", provider: "kilo" }],
+				}),
+			);
+			await expect(loadTrackedConsumers(dir)).rejects.toThrow(/tracked-consumers/);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("rejects explicit null state files instead of resetting", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "radar-null-state-"));
+		try {
+			await Bun.write(join(dir, "state.json"), "null");
+			await expect(loadState(dir)).rejects.toThrow(/Unsupported state.json/);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
 		}
 	});
 });

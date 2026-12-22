@@ -132,17 +132,37 @@ export async function probeToolCall(
 		};
 	}
 
+	const roundTripOk = second.ok && second.text.length > 0;
+	if (!roundTripOk) {
+		return {
+			ok: false,
+			status: second.status,
+			...(second.abortStatus !== undefined ? { abortStatus: second.abortStatus } : {}),
+			...(second.retryAfterMs !== undefined ? { retryAfterMs: second.retryAfterMs } : {}),
+			...(second.rateLimitScope ? { rateLimitScope: second.rateLimitScope } : {}),
+			...(second.abortedByGuard ? { abortedByGuard: true } : {}),
+			latencyMs: first.latencyMs,
+			error: second.error
+				? sanitizeErrorMessage(second.error, secrets, 160)
+				: second.ok
+					? "Tool round-trip returned empty assistant text."
+					: `Tool round-trip failed with HTTP ${second.status}.`,
+			details: {
+				roundTripOk: false,
+				roundTripStatus: second.status,
+				roundTripLatencyMs: second.latencyMs,
+			},
+		};
+	}
+
 	return {
 		ok: true,
 		status: first.status,
 		latencyMs: first.latencyMs,
 		details: {
-			roundTripOk: second.ok && second.text.length > 0,
+			roundTripOk: true,
 			roundTripStatus: second.status,
 			roundTripLatencyMs: second.latencyMs,
-			...(second.error
-				? { roundTripError: sanitizeErrorMessage(second.error, secrets, 160) }
-				: {}),
 		},
 	};
 }

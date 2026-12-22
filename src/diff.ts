@@ -264,13 +264,19 @@ export function reconcileCatalog(input: ReconcileInput): ReconcileResult {
 
 	for (const seed of overrides.seedRevoked) {
 		if (isReservedId(seed.id)) continue;
-		const seedMatchesProvider =
-			!seed.qualifiedId || seed.qualifiedId.startsWith(`${provider}/`);
-		if (!seedMatchesProvider) continue;
+		const seedQualifiedId =
+			typeof seed.qualifiedId === "string" && seed.qualifiedId
+				? seed.qualifiedId
+				: `${provider}/${seed.id}`;
+		if (!seedQualifiedId.startsWith(`${provider}/`)) continue;
 		if (!nextRevokedMap.has(seed.id) && !prevActiveMap.has(seed.id)) {
 			nextRevokedMap.set(seed.id, {
 				...seed,
-				looksFreeBySuffix: seed.looksFreeBySuffix || looksFreeBySuffix(seed.id),
+				qualifiedId: `${provider}/${seed.id}`,
+				looksFreeBySuffix:
+					typeof seed.looksFreeBySuffix === "boolean"
+						? seed.looksFreeBySuffix
+						: looksFreeBySuffix(seed.id),
 			});
 		}
 	}

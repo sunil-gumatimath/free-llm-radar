@@ -185,6 +185,23 @@ describe("CLI integration: partial-provider emit, wall-clock staleness, and dry-
 				true,
 			);
 
+			// Seed a stale derived profile for the provider that will not be refreshed.
+			const statePath = join(dataDir, "state.json");
+			const seededState = JSON.parse(await readFile(statePath, "utf8")) as {
+				providers: Record<
+					string,
+					{
+						activeModels: Record<string, unknown>;
+						profiles: Record<string, string[]>;
+					}
+				>;
+			};
+			const staleOpenRouterId = Object.keys(
+				seededState.providers.openrouter.activeModels,
+			)[0]!;
+			seededState.providers.openrouter.profiles["coding-agent"] = [staleOpenRouterId];
+			await writeFile(statePath, `${JSON.stringify(seededState, null, 2)}\n`);
+
 			// Re-run discover for --providers=kilo ONLY: openrouter artifact must stay intact.
 			const partial = await runCli(
 				["discover", "--providers=kilo", "--as-of=2026-10-02T00:00:00.000Z", ...common],
@@ -202,6 +219,12 @@ describe("CLI integration: partial-provider emit, wall-clock staleness, and dry-
 				"kilo",
 				"openrouter",
 			]);
+
+			// The untouched provider's derived profiles must be recomputed, not copied stale.
+			const partialState = JSON.parse(await readFile(statePath, "utf8")) as {
+				providers: Record<string, { profiles: Record<string, string[]> }>;
+			};
+			expect(partialState.providers.openrouter.profiles["coding-agent"]).toEqual([]);
 
 			// Wall-clock build (no --as-of) flags both old providers as stale!
 			const staleBuild = await runCli(["build", ...common], {

@@ -51,7 +51,7 @@ export function buildProbeSample(
 	const primary = model.toolOnly ? snapshot.toolCall : snapshot.chatText;
 	const sampleOk = primary.ok;
 	const rateLimited = snapshotHasStatus(snapshot, 429);
-	const notFound = primary.status === 404;
+	const notFound = primary.status === 404 || snapshot.chatText.status === 404;
 
 	return {
 		at: snapshot.lastProbedAt,

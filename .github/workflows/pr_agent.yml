@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: PR Agent action step
         id: pragent
-        uses: the-pr-agent/pr-agent@main
+        uses: the-pr-agent/pr-agent@b35091629675088037e0f8ee1b89d9761ef47162 # main
         env:
           # SenseNova via its OpenAI-compatible endpoint (key lives in the SENSENOVA_API_KEY repo secret).
           OPENAI__API_BASE: "https://token.sensenova.ai/v1"

@@ -81,6 +81,7 @@ export async function probeVision(
 			},
 		],
 		max_tokens: 64,
+		reasoning: { enabled: false },
 		temperature: 0,
 	});
 
