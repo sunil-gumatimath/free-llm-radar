@@ -4,8 +4,24 @@
 		<title>free-llm-radar — Free LLM Catalog Changelog</title>
 		<link>https://sunil-gumatimath.github.io/free-llm-radar</link>
 		<description>Automated discovery changelog for free LLM models, revocations, capability drift, and privacy changes.</description>
-		<lastBuildDate>Tue, 22 Dec 2026 00:14:32 GMT</lastBuildDate>
+		<lastBuildDate>Tue, 22 Dec 2026 13:44:42 GMT</lastBuildDate>
 		<atom:link href="https://sunil-gumatimath.github.io/free-llm-radar/feed.xml" rel="self" type="application/rss+xml" />
+		<item>
+			<title>[ADDED] openrouter/particle-ai/particle-1:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/openrouter.json</link>
+			<guid isPermaLink="false">openrouter:added:particle-ai/particle-1:free:2026-12-22T13:44:42.956Z</guid>
+			<pubDate>Tue, 22 Dec 2026 13:44:42 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: particle-ai/particle-1:free (chat, privacy=standard)</description>
+		</item>
+		<item>
+			<title>[ADDED] kilo/particle-ai/particle-1:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:added:particle-ai/particle-1:free:2026-12-22T13:44:42.853Z</guid>
+			<pubDate>Tue, 22 Dec 2026 13:44:42 GMT</pubDate>
+			<category>added</category>
+			<description>Added free model: particle-ai/particle-1:free (chat, privacy=logged-upstream)</description>
+		</item>
 		<item>
 			<title>[ADDED] kilo/reflection/beam-contributor</title>
 			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>

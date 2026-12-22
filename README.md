@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-22T00:14:32.390Z** | Catalog total: **478** | Free active: **15** | Revoked tombstones: **5**
+Last discovered: **2026-12-22T13:44:42.853Z** | Catalog total: **481** | Free active: **16** | Revoked tombstones: **5**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -151,6 +151,7 @@ Last discovered: **2026-12-22T00:14:32.390Z** | Catalog total: **478** | Free ac
 | `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
+| `particle-ai/particle-1:free` | chat | logged-upstream | 1.0M | 944K | — | — | — | — | — | — | — | may train on prompts |
 | `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `reflection/beam-contributor` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
@@ -171,7 +172,7 @@ Last discovered: **2026-12-22T00:14:32.390Z** | Catalog total: **478** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-22T00:14:32.456Z** | Catalog total: **488** | Free active: **15** | Revoked tombstones: **0**
+Last discovered: **2026-12-22T13:44:42.956Z** | Catalog total: **489** | Free active: **16** | Revoked tombstones: **0**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -185,6 +186,7 @@ Last discovered: **2026-12-22T00:14:32.456Z** | Catalog total: **488** | Free ac
 | `nvidia/nemotron-3.5-lightning:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | standard | 1M | 131K | — | — | — | — | — | — | — | — |
 | `openrouter/free` | router | router | 200K | — | — | — | — | — | — | — | — | Routes to an unpredictable free OpenRouter model per request. |
+| `particle-ai/particle-1:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | — |
 | `prime-intellect/intellect-4:free` | chat | standard | 1.0M | 131K | — | — | — | — | — | — | — | — |
 | `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `scaledown/toolcall-fast:free` | chat | standard | 100K | 90K | — | — | — | — | — | — | — | tool-only; Low-latency Constrained Decoding Model (CDM) capped at 100K input tokens — tool calls only. |

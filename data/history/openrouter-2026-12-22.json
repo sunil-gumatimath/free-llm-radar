@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-22",
-  "capturedAt": "2026-12-22T00:14:32.456Z",
+  "capturedAt": "2026-12-22T13:44:42.956Z",
   "provider": "openrouter",
   "source": "https://openrouter.ai/api/v1/models",
-  "catalogCount": 488,
+  "catalogCount": 489,
   "freeIds": [
     "google/gemma-4-26b-a4b-it:free",
     "google/gemma-4-31b-it:free",
@@ -14,6 +14,7 @@
     "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3.5-super-vl:free",
     "openrouter/free",
+    "particle-ai/particle-1:free",
     "prime-intellect/intellect-4:free",
     "recursive/flint-v1.1:free",
     "scaledown/toolcall-fast:free",
@@ -23,5 +24,21 @@
     "~z-ai/glm-latest:free"
   ],
   "revokedIds": [],
-  "events": []
+  "events": [
+    {
+      "id": "openrouter:added:particle-ai/particle-1:free:2026-12-22T13:44:42.956Z",
+      "kind": "added",
+      "provider": "openrouter",
+      "modelId": "particle-ai/particle-1:free",
+      "qualifiedId": "openrouter/particle-ai/particle-1:free",
+      "detectedAt": "2026-12-22T13:44:42.956Z",
+      "summary": "Added free model: particle-ai/particle-1:free (chat, privacy=standard)",
+      "details": {
+        "kind": "chat",
+        "privacyTier": "standard",
+        "tools": true,
+        "vision": true
+      }
+    }
+  ]
 }
