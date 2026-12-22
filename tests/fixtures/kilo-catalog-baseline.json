@@ -1,0 +1,129 @@
+{
+	"data": [
+		{
+			"id": "nvidia/nemotron-3.5-super-vl:free",
+			"name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+			"isFree": true,
+			"mayTrainOnYourPrompts": true,
+			"context_length": 1000000,
+			"top_provider": { "context_length": 1000000, "max_completion_tokens": 131072 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": {
+				"input_modalities": ["text", "image", "video"],
+				"output_modalities": ["text"],
+				"tokenizer": "Other"
+			},
+			"supported_parameters": ["tools", "tool_choice", "reasoning", "response_format", "structured_outputs", "max_tokens", "temperature"]
+		},
+		{
+			"id": "baidu/ernie-5.5-flash-preview:free",
+			"name": "Baidu: ERNIE 5.5 Flash (free)",
+			"isFree": true,
+			"mayTrainOnYourPrompts": false,
+			"context_length": 1024000,
+			"top_provider": { "max_completion_tokens": 921600 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": {
+				"input_modalities": ["text"],
+				"output_modalities": ["text"],
+				"tokenizer": "Other"
+			},
+			"supported_parameters": ["tools", "max_tokens", "temperature"]
+		},
+		{
+			"id": "inclusionai/ling-3.2-flash:free",
+			"name": "InclusionAI: Ling 3.2 Flash (free)",
+			"isFree": true,
+			"context_length": 1048576,
+			"top_provider": { "max_completion_tokens": 262144 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": {
+				"input_modalities": ["text", "image"],
+				"output_modalities": ["text"],
+				"tokenizer": "Other"
+			},
+			"supported_parameters": ["tools", "max_tokens", "temperature"]
+		},
+		{
+			"id": "thinkingmachines/inkling-2-small:free",
+			"name": "Inkling 2 Small",
+			"isFree": false,
+			"context_length": 1048576,
+			"top_provider": { "max_completion_tokens": 131072 },
+			"pricing": { "prompt": "0.000001", "completion": "0.000002" },
+			"architecture": {
+				"input_modalities": ["text", "image"],
+				"output_modalities": ["text"]
+			},
+			"supported_parameters": ["tools", "max_tokens"]
+		},
+		{
+			"id": "google/lyria-3-pro-preview",
+			"name": "Google: Lyria 3 Pro",
+			"isFree": false,
+			"pricing": { "prompt": "0", "completion": "0", "request": "0.08" },
+			"architecture": {
+				"input_modalities": ["text", "image"],
+				"output_modalities": ["text", "audio"]
+			},
+			"supported_parameters": []
+		},
+		{
+			"id": "nvidia/nemotron-3.5-content-safety:free",
+			"name": "Nemotron Content Safety",
+			"isFree": true,
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": {
+				"input_modalities": ["text"],
+				"output_modalities": ["text"]
+			},
+			"supported_parameters": ["max_tokens"]
+		},
+		{
+			"id": "scaledown/toolcall:free",
+			"name": "ScaleDown: Toolcall (free)",
+			"isFree": true,
+			"description": "Toolcall is a Constrained Decoding Model (CDM) from ScaleDown. It never generates text or content: it only returns the tool calls.",
+			"context_length": 1000000,
+			"top_provider": { "max_completion_tokens": 900000 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": {
+				"input_modalities": ["text"],
+				"output_modalities": ["text"]
+			},
+			"supported_parameters": ["tool_choice", "tools"]
+		},
+		{
+			"id": "kilo-auto/free",
+			"name": "Auto Free",
+			"isFree": true,
+			"mayTrainOnYourPrompts": true,
+			"autoRouting": { "models": ["nvidia/nemotron-3.5-super-vl:free"] },
+			"description": "Rotates through available free models. **Warning** Prompts may be logged by the upstream provider and used to improve their services. Not suitable for production or sensitive data workloads.",
+			"context_length": 256000,
+			"top_provider": { "max_completion_tokens": 32768 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": { "input_modalities": ["text"], "output_modalities": ["text"] },
+			"supported_parameters": ["max_tokens", "temperature", "tools", "reasoning"]
+		},
+		{
+			"id": "stealth/glyph-cluster",
+			"name": "Glyph Cluster",
+			"isFree": true,
+			"description": "Glyph Cluster is an anonymous reasoning model in early access. Prompts and outputs will be retained by the provider.",
+			"context_length": 256000,
+			"top_provider": { "max_completion_tokens": 256000 },
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": { "input_modalities": ["text"], "output_modalities": ["text"] },
+			"supported_parameters": ["max_tokens", "temperature", "tools", "reasoning"]
+		},
+		{
+			"id": "recursive/flint-v1.1",
+			"name": "Recursive Flint 1.1 (paid)",
+			"isFree": false,
+			"pricing": { "prompt": "0", "completion": "0" },
+			"architecture": { "input_modalities": ["text"], "output_modalities": ["text"] },
+			"supported_parameters": ["max_tokens", "tools"]
+		}
+	]
+}

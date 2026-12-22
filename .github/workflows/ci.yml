@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Format
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun test
+
+      - name: Validate published schemas
+        run: bun run radar:validate
+
+      - name: Check published artifacts match current classification rules
+        run: |
+          AS_OF="$(bun -e 'const s = await Bun.file("data/state.json").json(); const ts = Object.values(s.providers ?? {}).map((p) => p.lastRunAt).filter(Boolean).sort(); if (!ts.length) { console.error("state.json has no provider lastRunAt timestamps"); process.exit(1); } console.log(ts[ts.length - 1]);')"
+          bun run radar:build -- --as-of="$AS_OF"
+          git diff --exit-code -- data/state.json public README.md
+          test -z "$(git ls-files --others --exclude-standard -- data/state.json public)"
