@@ -96,4 +96,20 @@ describe("health", () => {
 		expect(health.latencyP50Ms).toBe(350);
 		expect(health.consecutiveFailures).toBe(0);
 	});
+
+	test("marks tool-only chat 404 as notFound even when the tool probe was skipped", () => {
+		const snapshot = makeSnapshot("2026-12-19T00:00:00.000Z", {
+			chatOk: false,
+			chatStatus: 404,
+			toolOk: false,
+		});
+		snapshot.toolCall = {
+			ok: false,
+			skipped: true,
+			skipReason: "short-circuited after chat HTTP 404",
+		};
+		const health = recordProbeSample({ toolOnly: true }, snapshot);
+		expect(health.samples[0]?.notFound).toBe(true);
+		expect(health.lastFailureStatus).toBeNull();
+	});
 });

@@ -209,7 +209,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 		document.getElementById("kpi-probed").textContent = DATA.summary.probeVerifiedCount;
 		document.getElementById("kpi-revoked").textContent = DATA.summary.revokedCount;
 
-		const fmtTok = (n) => n == null ? "—" : n >= 1e6 ? (Number.isInteger(n/1e6) ? (n/1e6) + "M" : (n/1e6).toFixed(1) + "M") : Math.round(n/1e3) + "K";
+		const fmtTok = (n) => n == null ? "—" : n >= 1e6 ? (Number.isInteger(n/1e6) ? (n/1e6) + "M" : (n/1e6).toFixed(1) + "M") : n >= 1e3 ? Math.round(n/1e3) + "K" : String(n);
 		const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 		const privacyClass = (p) => p === "standard" ? "b-ok" : p === "router" ? "b-info" : p === "stealth" ? "b-warn" : "b-danger";
 		const eventClass = (k) => k === "added" || k === "reinstated" ? "b-ok" : k === "flipped_paid" || k === "removed" ? "b-danger" : "b-warn";

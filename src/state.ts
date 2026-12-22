@@ -7,6 +7,7 @@ import type {
 	OverridesFile,
 	ProviderState,
 	RadarState,
+	TrackedConsumer,
 	TrackedConsumersFile,
 } from "./types";
 
@@ -59,12 +60,12 @@ function isEnoent(error: unknown): boolean {
 	);
 }
 
-export async function readJsonFile<T>(filePath: string): Promise<T | null> {
+export async function readJsonFile<T>(filePath: string): Promise<T | undefined> {
 	try {
 		const raw = await Bun.file(filePath).text();
 		return JSON.parse(raw) as T;
 	} catch (error) {
-		if (isEnoent(error)) return null;
+		if (isEnoent(error)) return undefined;
 		throw new Error(
 			`Failed to read JSON file ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
 		);
@@ -201,7 +202,7 @@ export async function commitPublicDirectory(
 	const manifestPath = join(targetDir, RADAR_MANIFEST_FILE);
 	const rawManifest = await readJsonFile<unknown>(manifestPath);
 	let oldFiles: string[];
-	if (rawManifest !== null) {
+	if (rawManifest !== undefined) {
 		if (
 			!isRecord(rawManifest) ||
 			rawManifest.schemaVersion !== 1 ||
@@ -407,9 +408,10 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 				`Invalid state.json: providers.${name}.activeModels must be an object.`,
 			);
 		}
+		const activeIds = new Set<string>();
 		for (const [id, model] of Object.entries(providerState.activeModels)) {
 			const mLabel = `providers.${name}.activeModels["${id}"]`;
-			if (isReservedId(id) || !isRecord(model) || model.id !== id) {
+			if (isReservedId(id) || !id.trim() || !isRecord(model) || model.id !== id) {
 				throw new Error(`Invalid state.json: ${mLabel} is malformed.`);
 			}
 			if (
@@ -439,8 +441,14 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 			if (typeof model.toolOnly !== "boolean") {
 				throw new Error(`Invalid state.json: ${mLabel}.toolOnly must be boolean.`);
 			}
+			if (model.name !== undefined && typeof model.name !== "string") {
+				throw new Error(`Invalid state.json: ${mLabel}.name must be string.`);
+			}
 			if (model.description !== undefined && typeof model.description !== "string") {
 				throw new Error(`Invalid state.json: ${mLabel}.description must be string.`);
+			}
+			if (model.notes !== undefined && typeof model.notes !== "string") {
+				throw new Error(`Invalid state.json: ${mLabel}.notes must be string.`);
 			}
 			if (
 				model.contextLength !== undefined &&
@@ -482,6 +490,36 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 					`Invalid state.json: ${mLabel}.advertised.mayTrainOnYourPrompts must be boolean.`,
 				);
 			}
+			for (const key of [
+				"reasoning",
+				"reasoningEffort",
+				"structuredOutputs",
+				"responseFormat",
+				"toolOnlyHint",
+			] as const) {
+				const optional = model.advertised[key];
+				if (optional !== undefined && typeof optional !== "boolean") {
+					throw new Error(
+						`Invalid state.json: ${mLabel}.advertised.${key} must be boolean.`,
+					);
+				}
+			}
+			if (
+				model.advertised.tokenizer !== undefined &&
+				typeof model.advertised.tokenizer !== "string"
+			) {
+				throw new Error(
+					`Invalid state.json: ${mLabel}.advertised.tokenizer must be string.`,
+				);
+			}
+			if (
+				model.advertised.autoRoutingModels !== undefined &&
+				!isStringArray(model.advertised.autoRoutingModels)
+			) {
+				throw new Error(
+					`Invalid state.json: ${mLabel}.advertised.autoRoutingModels must be string[].`,
+				);
+			}
 			if (model.probes !== undefined && model.probes !== null) {
 				if (!isRecord(model.probes) || !isIsoString(model.probes.lastProbedAt)) {
 					throw new Error(`Invalid state.json: ${mLabel}.probes is malformed.`);
@@ -502,14 +540,18 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 			if (model.health !== undefined) {
 				validateHealthState(model.health, `${mLabel}.health`);
 			}
+			activeIds.add(id);
 		}
 		if (!isRecord(providerState.revoked)) {
 			throw new Error(`Invalid state.json: providers.${name}.revoked must be an object.`);
 		}
 		for (const [id, entry] of Object.entries(providerState.revoked)) {
 			const rLabel = `providers.${name}.revoked["${id}"]`;
-			if (isReservedId(id) || !isRecord(entry) || entry.id !== id) {
+			if (isReservedId(id) || !id.trim() || !isRecord(entry) || entry.id !== id) {
 				throw new Error(`Invalid state.json: ${rLabel} is malformed.`);
+			}
+			if (activeIds.has(id)) {
+				throw new Error(`Invalid state.json: ${rLabel} is both active and revoked.`);
 			}
 			if (
 				typeof entry.qualifiedId !== "string" ||
@@ -527,6 +569,9 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 				throw new Error(
 					`Invalid state.json: ${rLabel}.looksFreeBySuffix must be boolean.`,
 				);
+			}
+			if (entry.note !== undefined && typeof entry.note !== "string") {
+				throw new Error(`Invalid state.json: ${rLabel}.note must be string.`);
 			}
 		}
 		if (providerState.profiles !== undefined) {
@@ -563,6 +608,16 @@ export function validateStateObject(raw: unknown, dataDir: string): RadarState {
 					`Invalid state.json: providers.${name}.events[${i}] is malformed.`,
 				);
 			}
+			if (ev.provider !== name) {
+				throw new Error(
+					`Invalid state.json: providers.${name}.events[${i}].provider is invalid.`,
+				);
+			}
+			if (ev.qualifiedId !== `${name}/${ev.modelId}`) {
+				throw new Error(
+					`Invalid state.json: providers.${name}.events[${i}].qualifiedId is invalid.`,
+				);
+			}
 		}
 	}
 	return raw as unknown as RadarState;
@@ -574,12 +629,12 @@ export function validateOverridesObject(raw: unknown, dataDir: string): Override
 			`Unsupported overrides.json format in ${dataDir} (expected schemaVersion: 1).`,
 		);
 	}
-	const modelsRaw = raw.models ?? {};
+	const modelsRaw = raw.models === undefined ? {} : raw.models;
 	if (!isRecord(modelsRaw)) {
 		throw new Error(`Invalid overrides.json: "models" must be an object.`);
 	}
 	for (const [id, ov] of Object.entries(modelsRaw)) {
-		if (isReservedId(id) || !isRecord(ov)) {
+		if (isReservedId(id) || !id.trim() || !isRecord(ov)) {
 			throw new Error(`Invalid overrides.json: models["${id}"] must be an object.`);
 		}
 		if (
@@ -610,7 +665,7 @@ export function validateOverridesObject(raw: unknown, dataDir: string): Override
 		}
 	}
 
-	const seedRevoked = raw.seedRevoked ?? [];
+	const seedRevoked = raw.seedRevoked === undefined ? [] : raw.seedRevoked;
 	if (!Array.isArray(seedRevoked)) {
 		throw new Error(`Invalid overrides.json: "seedRevoked" must be an array.`);
 	}
@@ -632,6 +687,22 @@ export function validateOverridesObject(raw: unknown, dataDir: string): Override
 				`Invalid overrides.json: seedRevoked[${i}].detectedAt must be an ISO date.`,
 			);
 		}
+		if (entry.qualifiedId !== undefined && typeof entry.qualifiedId !== "string") {
+			throw new Error(
+				`Invalid overrides.json: seedRevoked[${i}].qualifiedId must be a string.`,
+			);
+		}
+		if (
+			entry.looksFreeBySuffix !== undefined &&
+			typeof entry.looksFreeBySuffix !== "boolean"
+		) {
+			throw new Error(
+				`Invalid overrides.json: seedRevoked[${i}].looksFreeBySuffix must be boolean.`,
+			);
+		}
+		if (entry.note !== undefined && typeof entry.note !== "string") {
+			throw new Error(`Invalid overrides.json: seedRevoked[${i}].note must be string.`);
+		}
 	}
 
 	return {
@@ -641,9 +712,66 @@ export function validateOverridesObject(raw: unknown, dataDir: string): Override
 	};
 }
 
+export function validateTrackedConsumersObject(
+	raw: unknown,
+	dataDir: string,
+): TrackedConsumersFile {
+	if (!isRecord(raw) || raw.schemaVersion !== 1 || !Array.isArray(raw.consumers)) {
+		throw new Error(
+			"Unsupported tracked-consumers.json format in " +
+				dataDir +
+				" (expected schemaVersion: 1 and consumers array).",
+		);
+	}
+	const consumers: TrackedConsumer[] = [];
+	for (let i = 0; i < raw.consumers.length; i++) {
+		const consumer = raw.consumers[i];
+		const label = `Invalid tracked-consumers.json: consumers[${i}]`;
+		if (!isRecord(consumer)) throw new Error(`${label} must be an object.`);
+		if (typeof consumer.name !== "string" || !consumer.name.trim()) {
+			throw new Error(`${label}.name must be a non-empty string.`);
+		}
+		if (typeof consumer.provider !== "string") {
+			throw new Error(`${label}.provider must be a string.`);
+		}
+		try {
+			assertSafeProviderName(consumer.provider);
+		} catch (error) {
+			throw new Error(
+				`${label}.provider: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+		if (!isIsoString(consumer.verifiedAt)) {
+			throw new Error(`${label}.verifiedAt must be an ISO date.`);
+		}
+		if (typeof consumer.source !== "string" || !isSafeSourceString(consumer.source)) {
+			throw new Error(`${label}.source must be a safe non-empty string.`);
+		}
+		if (typeof consumer.defaultModel !== "string" || !consumer.defaultModel.trim()) {
+			throw new Error(`${label}.defaultModel must be a non-empty string.`);
+		}
+		if (typeof consumer.requireStandardPrivacy !== "boolean") {
+			throw new Error(`${label}.requireStandardPrivacy must be boolean.`);
+		}
+		if (!isStringArray(consumer.models)) {
+			throw new Error(`${label}.models must be string[].`);
+		}
+		consumers.push({
+			name: consumer.name,
+			provider: consumer.provider,
+			verifiedAt: consumer.verifiedAt,
+			source: consumer.source,
+			defaultModel: consumer.defaultModel,
+			requireStandardPrivacy: consumer.requireStandardPrivacy,
+			models: consumer.models,
+		});
+	}
+	return { schemaVersion: 1, consumers };
+}
+
 export async function loadState(dataDir: string): Promise<RadarState> {
 	const existing = await readJsonFile<unknown>(join(dataDir, "state.json"));
-	if (!existing) {
+	if (existing === undefined) {
 		return { schemaVersion: 1, providers: {} };
 	}
 	return validateStateObject(existing, dataDir);
@@ -656,7 +784,7 @@ export async function saveState(dataDir: string, state: RadarState): Promise<voi
 
 export async function loadOverrides(dataDir: string): Promise<OverridesFile> {
 	const existing = await readJsonFile<unknown>(join(dataDir, "overrides.json"));
-	if (!existing) {
+	if (existing === undefined) {
 		return { schemaVersion: 1, models: {}, seedRevoked: [] };
 	}
 	return validateOverridesObject(existing, dataDir);
@@ -665,16 +793,11 @@ export async function loadOverrides(dataDir: string): Promise<OverridesFile> {
 export async function loadTrackedConsumers(
 	dataDir: string,
 ): Promise<TrackedConsumersFile> {
-	const existing = await readJsonFile<TrackedConsumersFile>(
-		join(dataDir, "tracked-consumers.json"),
-	);
-	if (!existing) {
+	const existing = await readJsonFile<unknown>(join(dataDir, "tracked-consumers.json"));
+	if (existing === undefined) {
 		return { schemaVersion: 1, consumers: [] };
 	}
-	return {
-		schemaVersion: 1,
-		consumers: existing.consumers ?? [],
-	};
+	return validateTrackedConsumersObject(existing, dataDir);
 }
 
 export async function saveHistorySnapshot(

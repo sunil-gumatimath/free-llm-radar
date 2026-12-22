@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { isReservedId } from "./adapters/shared";
 import { validateServiceUrl } from "./config";
 import { assertSafeProviderName } from "./state";
@@ -115,6 +116,12 @@ function validatePublishedModel(
 		);
 	}
 	if (value.status !== "active") errors.push(`${path}.status: expected "active"`);
+	if (value.name !== undefined && typeof value.name !== "string") {
+		errors.push(`${path}.name: expected string`);
+	}
+	if (value.notes !== undefined && typeof value.notes !== "string") {
+		errors.push(`${path}.notes: expected string`);
+	}
 	if (typeof value.kind !== "string" || !VALID_KINDS.has(value.kind)) {
 		errors.push(`${path}.kind: invalid value "${String(value.kind)}"`);
 	}
@@ -151,6 +158,34 @@ function validatePublishedModel(
 		if (!isStringArray(value.advertised.outputModalities)) {
 			errors.push(`${path}.advertised.outputModalities: expected string[]`);
 		}
+		if (!isStringArray(value.advertised.supportedParameters)) {
+			errors.push(`${path}.advertised.supportedParameters: expected string[]`);
+		}
+		for (const key of [
+			"reasoning",
+			"reasoningEffort",
+			"structuredOutputs",
+			"responseFormat",
+			"toolOnlyHint",
+			"mayTrainOnYourPrompts",
+		] as const) {
+			const optional = value.advertised[key];
+			if (optional !== undefined && typeof optional !== "boolean") {
+				errors.push(`${path}.advertised.${key}: expected boolean`);
+			}
+		}
+		if (
+			value.advertised.tokenizer !== undefined &&
+			typeof value.advertised.tokenizer !== "string"
+		) {
+			errors.push(`${path}.advertised.tokenizer: expected string`);
+		}
+		if (
+			value.advertised.autoRoutingModels !== undefined &&
+			!isStringArray(value.advertised.autoRoutingModels)
+		) {
+			errors.push(`${path}.advertised.autoRoutingModels: expected string[]`);
+		}
 	}
 	const hasProbes = value.probes !== null && value.probes !== undefined;
 	if (hasProbes) {
@@ -183,6 +218,12 @@ function validatePublishedModel(
 		if (!isIsoDate(value.health.lastSeenAt)) {
 			errors.push(`${path}.health.lastSeenAt: expected ISO date`);
 		}
+		if (value.health.lastProbedAt !== null && !isIsoDate(value.health.lastProbedAt)) {
+			errors.push(`${path}.health.lastProbedAt: expected ISO date or null`);
+		}
+		if (value.health.lastOkAt !== null && !isIsoDate(value.health.lastOkAt)) {
+			errors.push(`${path}.health.lastOkAt: expected ISO date or null`);
+		}
 		if (
 			typeof value.health.consecutiveFailures !== "number" ||
 			!Number.isFinite(value.health.consecutiveFailures) ||
@@ -191,25 +232,25 @@ function validatePublishedModel(
 			errors.push(`${path}.health.consecutiveFailures: expected non-negative number`);
 		}
 		const sr = value.health.successRate7d;
-		if (sr !== null && sr !== undefined) {
+		if (sr !== null) {
 			if (typeof sr !== "number" || !Number.isFinite(sr) || sr < 0 || sr > 1) {
 				errors.push(`${path}.health.successRate7d: expected number in [0, 1] or null`);
 			}
 		}
 		const hits = value.health.rateLimitHits7d;
-		if (hits !== null && hits !== undefined && !isFiniteNonNeg(hits)) {
+		if (hits !== null && !isFiniteNonNeg(hits)) {
 			errors.push(
 				`${path}.health.rateLimitHits7d: expected non-negative finite number or null`,
 			);
 		}
 		const p50 = value.health.latencyP50Ms;
 		const p95 = value.health.latencyP95Ms;
-		if (p50 !== null && p50 !== undefined && !isFiniteNonNeg(p50)) {
+		if (p50 !== null && !isFiniteNonNeg(p50)) {
 			errors.push(
 				`${path}.health.latencyP50Ms: expected non-negative finite number or null`,
 			);
 		}
-		if (p95 !== null && p95 !== undefined && !isFiniteNonNeg(p95)) {
+		if (p95 !== null && !isFiniteNonNeg(p95)) {
 			errors.push(
 				`${path}.health.latencyP95Ms: expected non-negative finite number or null`,
 			);
@@ -258,6 +299,9 @@ function validateRevokedEntry(
 	if (!isIsoDate(value.detectedAt)) errors.push(`${path}.detectedAt: expected ISO date`);
 	if (typeof value.looksFreeBySuffix !== "boolean") {
 		errors.push(`${path}.looksFreeBySuffix: expected boolean`);
+	}
+	if (value.note !== undefined && typeof value.note !== "string") {
+		errors.push(`${path}.note: expected string`);
 	}
 	return isNonEmptyString(value.id) ? value.id : undefined;
 }
@@ -389,7 +433,14 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 	if (!isNonEmptyString(data.provider)) {
 		errors.push(`${prefix}.provider: expected non-empty string`);
 	} else {
-		providerName = data.provider;
+		try {
+			assertSafeProviderName(data.provider);
+			providerName = data.provider;
+		} catch (error) {
+			errors.push(
+				`${prefix}.provider: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 	}
 	if (
 		typeof data.profile !== "string" ||
@@ -403,8 +454,17 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 	validateSourceField(data.source, `${prefix}.source`, errors);
 	if (!isStringArray(data.models)) {
 		errors.push(`${prefix}.models: expected string[]`);
+	} else {
+		const seenModels = new Set<string>();
+		for (const id of data.models as string[]) {
+			if (seenModels.has(id)) {
+				errors.push(`${prefix}.models: duplicate ID "${id}"`);
+			}
+			seenModels.add(id);
+		}
 	}
 	const entryIds: string[] = [];
+	const seenEntryIds = new Set<string>();
 	if (!Array.isArray(data.entries)) {
 		errors.push(`${prefix}.entries: expected array`);
 	} else {
@@ -415,7 +475,13 @@ export function validateProfileOutput(data: unknown, prefix = "$"): ValidationRe
 				errors,
 				providerName,
 			);
-			if (info.id) entryIds.push(info.id);
+			if (info.id) {
+				if (seenEntryIds.has(info.id)) {
+					errors.push(`${prefix}.entries[${i}].id: duplicate ID "${info.id}"`);
+				}
+				seenEntryIds.add(info.id);
+				entryIds.push(info.id);
+			}
 		});
 	}
 	if (isStringArray(data.models) && Array.isArray(data.entries)) {
@@ -442,6 +508,15 @@ export function validateAllProvidersOutput(
 	if (!isIsoDate(data.generatedAt)) {
 		errors.push(`${prefix}.generatedAt: expected ISO date`);
 	}
+	if (data.oldestProviderAt !== undefined && !isIsoDate(data.oldestProviderAt)) {
+		errors.push(`${prefix}.oldestProviderAt: expected ISO date`);
+	}
+	if (data.staleProviders !== undefined && !isStringArray(data.staleProviders)) {
+		errors.push(`${prefix}.staleProviders: expected string[]`);
+	}
+	const providerNames = isRecord(data.providers)
+		? new Set(Object.keys(data.providers))
+		: new Set<string>();
 
 	let providerCountActual = 0;
 	if (!isRecord(data.providers)) {
@@ -549,6 +624,39 @@ export function validateAllProvidersOutput(
 		) {
 			errors.push(`${prefix}.models: does not match flattened providers[*].models set`);
 		}
+
+		const expectedModels = new Map<string, Record<string, unknown>>();
+		for (const [name, pData] of Object.entries(data.providers)) {
+			if (!isRecord(pData) || !Array.isArray(pData.models)) continue;
+			const profiles = isRecord(pData.profiles) ? pData.profiles : {};
+			for (const model of pData.models) {
+				if (!isRecord(model) || !isNonEmptyString(model.id)) continue;
+				const modelId = model.id;
+				const profileNames = VALID_PROFILES.filter(
+					(profile) =>
+						isStringArray(profiles[profile]) &&
+						(profiles[profile] as string[]).includes(modelId),
+				).sort();
+				expectedModels.set(`${name}/${modelId}`, {
+					...model,
+					provider: name,
+					profiles: profileNames,
+				});
+			}
+		}
+		data.models.forEach((model, i) => {
+			if (
+				!isRecord(model) ||
+				!isNonEmptyString(model.provider) ||
+				!isNonEmptyString(model.id)
+			) {
+				return;
+			}
+			const expected = expectedModels.get(`${model.provider}/${model.id}`);
+			if (!expected || !isDeepStrictEqual(model, expected)) {
+				errors.push(`${prefix}.models[${i}]: does not match flattened provider model`);
+			}
+		});
 	}
 
 	if (isRecord(data.providers) && Array.isArray(data.revoked)) {
@@ -574,6 +682,31 @@ export function validateAllProvidersOutput(
 		) {
 			errors.push(`${prefix}.revoked: does not match flattened providers[*].revoked set`);
 		}
+
+		const expectedRevokedEntries = new Map<string, Record<string, unknown>>();
+		for (const [name, pData] of Object.entries(data.providers)) {
+			if (!isRecord(pData) || !Array.isArray(pData.revoked)) continue;
+			for (const entry of pData.revoked) {
+				if (!isRecord(entry) || !isNonEmptyString(entry.id)) continue;
+				expectedRevokedEntries.set(`${name}/${entry.id}`, {
+					...entry,
+					provider: name,
+				});
+			}
+		}
+		data.revoked.forEach((entry, i) => {
+			if (
+				!isRecord(entry) ||
+				!isNonEmptyString(entry.provider) ||
+				!isNonEmptyString(entry.id)
+			) {
+				return;
+			}
+			const expected = expectedRevokedEntries.get(`${entry.provider}/${entry.id}`);
+			if (!expected || !isDeepStrictEqual(entry, expected)) {
+				errors.push(`${prefix}.revoked[${i}]: does not match flattened provider entry`);
+			}
+		});
 	}
 
 	if (!Array.isArray(data.events)) {
@@ -581,6 +714,18 @@ export function validateAllProvidersOutput(
 	} else {
 		data.events.forEach((ev, i) => {
 			validateChangeEvent(ev, `${prefix}.events[${i}]`, errors);
+			if (
+				isRecord(ev) &&
+				isNonEmptyString(ev.provider) &&
+				isNonEmptyString(ev.modelId) &&
+				isNonEmptyString(ev.qualifiedId)
+			) {
+				if (!providerNames.has(ev.provider)) {
+					errors.push(`${prefix}.events[${i}].provider: unknown provider`);
+				} else if (ev.qualifiedId !== `${ev.provider}/${ev.modelId}`) {
+					errors.push(`${prefix}.events[${i}].qualifiedId: expected provider/modelId`);
+				}
+			}
 		});
 	}
 

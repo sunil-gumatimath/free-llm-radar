@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CostGateError } from "../src/cost-gate";
+import { assertPositiveFiniteBytes } from "../src/http";
 import { probeChatText } from "../src/probes/chat";
 import { chatCompletionsUrl, createProbeClient } from "../src/probes/client";
 import { probeFinanceMath, probeJsonExtraction } from "../src/probes/json-math";
@@ -809,5 +810,99 @@ describe("probes", () => {
 		expect(res429.rateLimitScope).toBe("model");
 		expect(res429.retryAfterMs).toBe(0);
 		expect(res429.abortedByGuard).toBe(true);
+	});
+
+	test("toolCall fails when the round-trip fails or returns no text", async () => {
+		let step = 0;
+		const client = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				step += 1;
+				if (step === 1) {
+					return jsonResponse({
+						choices: [
+							{
+								message: {
+									content: null,
+									tool_calls: [
+										{
+											id: "c1",
+											type: "function",
+											function: {
+												name: "get_weather",
+												arguments: JSON.stringify({ city: "Tokyo" }),
+											},
+										},
+									],
+								},
+							},
+						],
+					});
+				}
+				return new Response("upstream failure", { status: 500 });
+			}) as unknown as typeof fetch,
+		});
+		const outcome = await probeToolCall(client, "m");
+		expect(outcome.ok).toBe(false);
+		expect(outcome.status).toBe(500);
+		expect(outcome.details?.roundTripOk).toBe(false);
+	});
+
+	test("vision probe disables reasoning", async () => {
+		let requestBody: Record<string, unknown> | undefined;
+		const client = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+				requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+				return jsonResponse({ choices: [{ message: { content: "Red" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const outcome = await probeVision(client, "m");
+		expect(outcome.ok).toBe(true);
+		expect(requestBody?.reasoning).toEqual({ enabled: false });
+	});
+
+	test("runner treats NaN concurrency as a bounded default instead of a silent no-op", async () => {
+		let calls = 0;
+		const client = createProbeClient({
+			baseUrl: "https://kilo.test",
+			apiKey: "k",
+			fetchFn: (async () => {
+				calls += 1;
+				return jsonResponse({ choices: [{ message: { content: "OK" } }] });
+			}) as unknown as typeof fetch,
+		});
+		const state: ProviderState = {
+			provider: "kilo",
+			source: "test",
+			lastRunAt: "2026-12-19T00:00:00.000Z",
+			lastCatalogCount: 1,
+			activeModels: {
+				"a/one:free": makeModel({ id: "a/one:free", qualifiedId: "kilo/a/one:free" }),
+			},
+			revoked: {},
+			events: [],
+		};
+		const result = await runLiveProbes({
+			client,
+			state,
+			catalogById: new Map([
+				[
+					"a/one:free",
+					makeCatalogEntry({ id: "a/one:free", qualifiedId: "kilo/a/one:free" }),
+				],
+			]),
+			nowIso: "2026-12-19T01:00:00.000Z",
+			concurrency: Number.NaN,
+			maxRequests: 10,
+		});
+		expect(result.snapshots.size).toBe(1);
+		expect(calls).toBeGreaterThan(0);
+	});
+
+	test("assertPositiveFiniteBytes never returns a zero cap", () => {
+		expect(assertPositiveFiniteBytes(0.5, "limit")).toBe(1);
 	});
 });

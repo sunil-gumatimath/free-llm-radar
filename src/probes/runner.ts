@@ -350,10 +350,11 @@ export async function runLiveProbes(options: RunProbesOptions): Promise<ProbeRun
 		queue.push(model);
 	}
 
-	const workerCount = Math.max(
+	const safeConcurrency = Math.max(
 		1,
-		Math.min(4, Math.floor(concurrency), queue.length || 1),
+		Math.min(4, resolveFiniteNonNegInt(concurrency, 2)),
 	);
+	const workerCount = Math.max(1, Math.min(safeConcurrency, queue.length || 1));
 	let nextIndex = 0;
 
 	async function worker(): Promise<void> {

@@ -6,6 +6,7 @@ import {
 	reclassifyProviderState,
 	reconcileCatalog,
 } from "../src/diff";
+import { validateOverridesObject, validateStateObject } from "../src/state";
 import type { OverridesFile, TrackedConsumer } from "../src/types";
 import baselineFixture from "./fixtures/kilo-catalog-baseline.json";
 import nextFixture from "./fixtures/kilo-catalog-next.json";
@@ -469,5 +470,107 @@ describe("diff & reconcile", () => {
 		expect(model?.kind).toBe("embedding");
 		expect(model?.privacyTier).toBe("logged-upstream");
 		expect(model?.advertised.mayTrainOnYourPrompts).toBe(true);
+	});
+
+	test("normalizes seeded revoked entries into valid state", () => {
+		const catalog = normalizeKiloCatalog(
+			{
+				data: [
+					{
+						id: "vendor/chat:free",
+						isFree: true,
+						pricing: { prompt: "0", completion: "0" },
+						architecture: {
+							input_modalities: ["text"],
+							output_modalities: ["text"],
+						},
+						supported_parameters: ["max_tokens"],
+					},
+				],
+			},
+			"https://kilo.test/models",
+		);
+		const overrides = validateOverridesObject(
+			{
+				schemaVersion: 1,
+				models: {},
+				seedRevoked: [
+					{
+						id: "vendor/removed:free",
+						reason: "flipped_paid",
+						detectedAt: "2026-01-01T00:00:00.000Z",
+					},
+				],
+			},
+			"data",
+		);
+		const { state } = reconcileCatalog({
+			catalog,
+			previousState: null,
+			overrides,
+			nowIso: "2026-01-02T00:00:00.000Z",
+		});
+		expect(state.revoked["vendor/removed:free"]?.qualifiedId).toBe(
+			"kilo/vendor/removed:free",
+		);
+		expect(state.revoked["vendor/removed:free"]?.looksFreeBySuffix).toBe(true);
+		expect(() =>
+			validateStateObject({ schemaVersion: 1, providers: { kilo: state } }, "data"),
+		).not.toThrow();
+	});
+
+	test("rejects malformed seed fields and active/revoked overlap", () => {
+		expect(() =>
+			validateOverridesObject(
+				{
+					schemaVersion: 1,
+					models: {},
+					seedRevoked: [
+						{
+							id: "vendor/removed:free",
+							reason: "flipped_paid",
+							detectedAt: "2026-01-01T00:00:00.000Z",
+							looksFreeBySuffix: "yes",
+						},
+					],
+				},
+				"data",
+			),
+		).toThrow(/looksFreeBySuffix/);
+
+		const catalog = normalizeKiloCatalog(
+			{
+				data: [
+					{
+						id: "vendor/chat:free",
+						isFree: true,
+						pricing: { prompt: "0", completion: "0" },
+						architecture: {
+							input_modalities: ["text"],
+							output_modalities: ["text"],
+						},
+						supported_parameters: ["max_tokens"],
+					},
+				],
+			},
+			"https://kilo.test/models",
+		);
+		const { state } = reconcileCatalog({
+			catalog,
+			previousState: null,
+			overrides: EMPTY_OVERRIDES,
+			nowIso: "2026-01-02T00:00:00.000Z",
+		});
+		const id = Object.keys(state.activeModels)[0]!;
+		state.revoked[id] = {
+			id,
+			qualifiedId: `kilo/${id}`,
+			reason: "flipped_paid",
+			detectedAt: "2026-01-02T00:00:00.000Z",
+			looksFreeBySuffix: true,
+		};
+		expect(() =>
+			validateStateObject({ schemaVersion: 1, providers: { kilo: state } }, "data"),
+		).toThrow(/both active and revoked/);
 	});
 });

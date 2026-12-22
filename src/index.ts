@@ -173,7 +173,6 @@ async function commitAllArtifacts(options: {
 		allowStealthInCoding: config.allowStealthInCoding,
 		allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
 	};
-
 	const emitted: string[] = [];
 	let publicHandle: PublicCommitHandle | null = null;
 	let stateBackup: Uint8Array | null = null;
@@ -184,7 +183,11 @@ async function commitAllArtifacts(options: {
 	const statePath = join(config.dataDir, "state.json");
 
 	try {
-		for (const providerState of providerStates) {
+		const outputStates = providerStates.map((providerState) => ({
+			...providerState,
+			profiles: computeProfiles(providerState, buildOptions),
+		}));
+		for (const providerState of outputStates) {
 			const { providerPath, profilePaths } = await emitProviderJson(
 				stageDir,
 				providerState,
@@ -195,7 +198,7 @@ async function commitAllArtifacts(options: {
 		}
 		const { allPath, output: allOutput } = await emitAllProvidersJson(
 			stageDir,
-			providerStates,
+			outputStates,
 			buildOptions,
 		);
 		emitted.push(allPath);
@@ -210,8 +213,13 @@ async function commitAllArtifacts(options: {
 		const existingReadme = await Bun.file(config.readmePath).text();
 		const nextReadme = replaceReadmeSection(
 			existingReadme,
-			renderMultiProviderReadmeSection(providerStates),
+			renderMultiProviderReadmeSection(outputStates),
 		);
+		if (saveStateFile) {
+			for (const outputState of outputStates) {
+				state.providers[outputState.provider] = outputState;
+			}
+		}
 		validateStateObject(state, config.dataDir);
 
 		if (saveStateFile) {
@@ -425,6 +433,12 @@ export async function validatePublishedOutputs(publicDir: string): Promise<numbe
 		const json = await readJsonFile<unknown>(join(profilesDir, file));
 		assertValid(validateProfileOutput(json), `v1/profiles/${file}`);
 		const parsed = json as ProfileOutput;
+		const expectedProfile = file.slice(0, -".json".length);
+		if (parsed.profile !== expectedProfile) {
+			throw new Error(
+				`Profile mismatch in v1/profiles/${file}: expected "${expectedProfile}", got "${parsed.profile}".`,
+			);
+		}
 		const owner = providerOutputs.get(parsed.provider);
 		if (!owner) {
 			throw new Error(
@@ -665,6 +679,7 @@ async function main(): Promise<void> {
 	// rules + wall-clock staleness (or explicit --as-of for deterministic CI checks)
 	// so partial --providers never deletes other providers and stale profiles expire.
 	let totalReclassified = 0;
+	let stateNeedsSave = false;
 	const persistedStates = allPersistedStates(state);
 	const rebuiltStates: ProviderState[] = [];
 	for (const providerState of persistedStates) {
@@ -673,11 +688,15 @@ async function main(): Promise<void> {
 			overrides,
 		);
 		totalReclassified += changed;
+		const previousProfiles = JSON.stringify(providerState.profiles ?? null);
 		reclassified.profiles = computeProfiles(reclassified, {
 			allowStealthInCoding: config.allowStealthInCoding,
 			allowTrainOnPromptsInCoding: config.allowTrainOnPromptsInCoding,
 			nowIso: runNowIso,
 		});
+		if (JSON.stringify(reclassified.profiles) !== previousProfiles) {
+			stateNeedsSave = true;
+		}
 		state.providers[reclassified.provider] = reclassified;
 		rebuiltStates.push(reclassified);
 	}
@@ -693,7 +712,7 @@ async function main(): Promise<void> {
 	await commitAllArtifacts({
 		config,
 		state,
-		saveStateFile: totalReclassified > 0,
+		saveStateFile: totalReclassified > 0 || stateNeedsSave,
 		providerStates: rebuiltStates,
 		pendingHistory: [],
 		nowIso: runNowIso,
