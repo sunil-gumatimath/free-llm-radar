@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-23T13:25:45.293Z** | Catalog total: **478** | Free active: **15** | Revoked tombstones: **6**
+Last discovered: **2026-12-23T22:43:03.360Z** | Catalog total: **479** | Free active: **15** | Revoked tombstones: **6**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -148,7 +148,7 @@ Last discovered: **2026-12-23T13:25:45.293Z** | Catalog total: **478** | Free ac
 | `liquid/lfm-3-1.7b:free` | chat | logged-upstream | 262K | 8K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | logged-upstream | 256K | 66K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
-| `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
+| `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 65K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
 | `particle-ai/particle-1:free` | chat | logged-upstream | 1.0M | 944K | — | — | — | — | — | — | — | may train on prompts |
@@ -172,7 +172,7 @@ Last discovered: **2026-12-23T13:25:45.293Z** | Catalog total: **478** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-23T13:25:45.367Z** | Catalog total: **488** | Free active: **15** | Revoked tombstones: **1**
+Last discovered: **2026-12-23T22:43:03.428Z** | Catalog total: **489** | Free active: **15** | Revoked tombstones: **1**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |

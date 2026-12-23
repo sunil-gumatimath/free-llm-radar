@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-23",
-  "capturedAt": "2026-12-23T13:25:45.293Z",
+  "capturedAt": "2026-12-23T22:43:03.360Z",
   "provider": "kilo",
   "source": "https://api.kilo.ai/api/gateway/models",
-  "catalogCount": 478,
+  "catalogCount": 479,
   "freeIds": [
     "kilo-auto/free",
     "liquid/lfm-3-1.7b:free",
@@ -30,5 +30,21 @@
     "scaledown/toolcall-fast:free",
     "thinkingmachines/inkling-2-small:free"
   ],
-  "events": []
+  "events": [
+    {
+      "id": "kilo:capability_changed:nvidia/nemotron-3.5-lightning:free:2026-12-23T22:43:03.360Z",
+      "kind": "capability_changed",
+      "provider": "kilo",
+      "modelId": "nvidia/nemotron-3.5-lightning:free",
+      "qualifiedId": "kilo/nvidia/nemotron-3.5-lightning:free",
+      "detectedAt": "2026-12-23T22:43:03.360Z",
+      "summary": "Capabilities changed for nvidia/nemotron-3.5-lightning:free (maxOutput: 65536 -> 65000)",
+      "details": {
+        "maxOutput": {
+          "from": 65536,
+          "to": 65000
+        }
+      }
+    }
+  ]
 }
