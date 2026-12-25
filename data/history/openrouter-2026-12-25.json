@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-25",
-  "capturedAt": "2026-12-25T13:23:16.896Z",
+  "capturedAt": "2026-12-25T22:38:43.839Z",
   "provider": "openrouter",
   "source": "https://openrouter.ai/api/v1/models",
-  "catalogCount": 489,
+  "catalogCount": 490,
   "freeIds": [
     "google/gemma-4-26b-a4b-it:free",
     "google/gemma-4-31b-it:free",
