@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "provider": "kilo",
   "profile": "finance-json",
-  "generatedAt": "2026-12-24T22:37:11.543Z",
+  "generatedAt": "2026-12-25T05:18:02.200Z",
   "source": "https://api.kilo.ai/api/gateway/models",
   "models": [],
   "entries": []
