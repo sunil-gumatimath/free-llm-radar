@@ -4,7 +4,7 @@
 		<title>free-llm-radar — Free LLM Catalog Changelog</title>
 		<link>https://sunil-gumatimath.github.io/free-llm-radar</link>
 		<description>Automated discovery changelog for free LLM models, revocations, capability drift, and privacy changes.</description>
-		<lastBuildDate>Sat, 26 Dec 2026 05:15:29 GMT</lastBuildDate>
+		<lastBuildDate>Sat, 26 Dec 2026 12:42:13 GMT</lastBuildDate>
 		<atom:link href="https://sunil-gumatimath.github.io/free-llm-radar/feed.xml" rel="self" type="application/rss+xml" />
 		<item>
 			<title>[CAPABILITY] kilo/nvidia/nemotron-3.5-lightning:free</title>
