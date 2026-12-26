@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-26T12:42:13.896Z** | Catalog total: **481** | Free active: **15** | Revoked tombstones: **6**
+Last discovered: **2026-12-26T21:34:08.078Z** | Catalog total: **483** | Free active: **15** | Revoked tombstones: **6**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -172,7 +172,7 @@ Last discovered: **2026-12-26T12:42:13.896Z** | Catalog total: **481** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-26T12:42:13.979Z** | Catalog total: **491** | Free active: **15** | Revoked tombstones: **1**
+Last discovered: **2026-12-26T21:34:08.159Z** | Catalog total: **493** | Free active: **15** | Revoked tombstones: **1**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
