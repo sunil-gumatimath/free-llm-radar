@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "openrouter",
-  "generatedAt": "2026-12-27T12:54:17.776Z",
+  "generatedAt": "2026-12-27T21:59:26.236Z",
   "source": "https://openrouter.ai/api/v1/models",
   "catalogCount": 496,
   "models": [
@@ -48,7 +48,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -113,7 +113,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -172,7 +172,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -231,7 +231,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -280,6 +280,7 @@
           "max_completion_tokens",
           "max_tokens",
           "min_p",
+          "parallel_tool_calls",
           "presence_penalty",
           "reasoning",
           "repetition_penalty",
@@ -298,7 +299,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -356,7 +357,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -412,7 +413,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -466,7 +467,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -525,7 +526,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -595,7 +596,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -667,7 +668,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.956Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -728,7 +729,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -786,7 +787,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -837,7 +838,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -901,7 +902,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2026-12-27T12:54:17.776Z",
+        "lastSeenAt": "2026-12-27T21:59:26.236Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
