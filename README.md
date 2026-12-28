@@ -139,7 +139,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2026-12-28T05:34:36.879Z** | Catalog total: **486** | Free active: **15** | Revoked tombstones: **6**
+Last discovered: **2026-12-28T15:57:50.153Z** | Catalog total: **482** | Free active: **14** | Revoked tombstones: **7**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -147,7 +147,6 @@ Last discovered: **2026-12-28T05:34:36.879Z** | Catalog total: **486** | Free ac
 | `kilo-auto/free` | router | logged-upstream | 256K | 33K | — | — | — | — | — | — | — | may train on prompts; Auto-rotates free models; upstream warns prompts may be logged and used for training. |
 | `liquid/lfm-3-1.7b:free` | chat | logged-upstream | 262K | 8K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | logged-upstream | 256K | 66K | — | — | — | — | — | — | — | may train on prompts |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 65K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
@@ -163,6 +162,7 @@ Last discovered: **2026-12-28T05:34:36.879Z** | Catalog total: **486** | Free ac
 
 | Model ID | Reason | Detected | Free Suffix Trap | Note |
 | --- | --- | --- | :---: | --- |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | removed_from_catalog | 2026-12-28 | yes | Removed from free catalog; paid counterpart nvidia/nemotron-3-ultra-550b-a55b is present. |
 | `scaledown/toolcall-fast:free` | removed_from_catalog | 2026-12-22 | yes | Removed from free catalog; paid counterpart scaledown/toolcall-fast is present. |
 | `baidu/ernie-5.5-flash-preview:free` | flipped_paid | 2026-12-15 | yes | Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview). |
 | `inclusionai/ling-3.0-flash-fin:free` | removed_from_catalog | 2026-12-15 | yes | Retired from the free catalog. |
@@ -172,7 +172,7 @@ Last discovered: **2026-12-28T05:34:36.879Z** | Catalog total: **486** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2026-12-28T05:34:36.947Z** | Catalog total: **496** | Free active: **15** | Revoked tombstones: **1**
+Last discovered: **2026-12-28T15:57:50.206Z** | Catalog total: **491** | Free active: **15** | Revoked tombstones: **1**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
