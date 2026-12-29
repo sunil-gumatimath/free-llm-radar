@@ -17,31 +17,49 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          bun-version: "1.5.0"
+          components: rustfmt, clippy
 
-      - name: Install
-        run: bun install --frozen-lockfile
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
 
-      - name: Format
-        run: bun run format:check
+      - name: Format check
+        run: cargo fmt --check
 
-      - name: Lint
-        run: bun run lint
+      - name: Clippy lint
+        run: cargo clippy --all-targets -- -D warnings
 
-      - name: Typecheck
-        run: bun run typecheck
+      - name: Offline tests
+        run: cargo test --locked
 
-      - name: Test
-        run: bun test
+      - name: Build release binary
+        run: cargo build --release --locked
 
       - name: Validate published schemas
-        run: bun run radar:validate
+        run: ./target/release/free-llm-radar validate
 
       - name: Check published artifacts match current classification rules
         run: |
-          AS_OF="$(bun -e 'const s = await Bun.file("data/state.json").json(); const ts = Object.values(s.providers ?? {}).map((p) => p.lastRunAt).filter(Boolean).sort(); if (!ts.length) { console.error("state.json has no provider lastRunAt timestamps"); process.exit(1); } console.log(ts[ts.length - 1]);')"
-          bun run radar:build -- --as-of="$AS_OF"
+          AS_OF="$(jq -r '[.providers[]?.lastRunAt // empty] | sort | last // empty' data/state.json)"
+          if [ -z "$AS_OF" ]; then
+            echo "state.json has no provider lastRunAt timestamps" >&2
+            exit 1
+          fi
+          ./target/release/free-llm-radar build --as-of="$AS_OF"
           git diff --exit-code -- data/state.json public README.md
           test -z "$(git ls-files --others --exclude-standard -- data/state.json public)"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image
+        run: docker build -t free-llm-radar .
+
+      - name: Verify container CLI entrypoint
+        run: docker run --rm free-llm-radar --help
