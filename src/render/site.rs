@@ -1,36 +1,40 @@
-import { join } from "node:path";
-import { assertSafeProviderName, writeTextAtomic } from "../state";
-import type { AllProvidersOutput } from "../types";
-import { escapeXml } from "./rss";
+use std::path::{Path, PathBuf};
 
-function safeJsonForScriptTag(value: unknown): string {
-	return JSON.stringify(value)
-		.replaceAll("<", "\\u003c")
-		.replaceAll(">", "\\u003e")
-		.replaceAll("&", "\\u0026")
-		.replaceAll("\u2028", "\\u2028")
-		.replaceAll("\u2029", "\\u2029");
+use anyhow::Result;
+
+use crate::render::rss::escape_xml;
+use crate::state::{assert_safe_provider_name, write_text_atomic};
+use crate::types::AllProvidersOutput;
+
+fn safe_json_for_script_tag(value: &AllProvidersOutput) -> Result<String> {
+    let raw = serde_json::to_string(value)?;
+    Ok(raw
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029"))
 }
 
-export function renderStatusPage(data: AllProvidersOutput): string {
-	const embeddedJson = safeJsonForScriptTag(data);
-	const providerNames = Object.keys(data.providers).sort();
-	const providerLinks = providerNames
-		.map((p) => {
-			assertSafeProviderName(p);
-			const esc = escapeXml(p);
-			return `<a href="v1/${esc}.json">${esc}.json</a>`;
-		})
-		.join("\n\t\t\t\t");
-	const providerOptions = providerNames
-		.map((p) => {
-			assertSafeProviderName(p);
-			const esc = escapeXml(p);
-			return `<option value="${esc}">${esc}</option>`;
-		})
-		.join("");
+pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
+    let embedded_json = safe_json_for_script_tag(data)?;
+    let mut provider_names: Vec<&String> = data.providers.keys().collect();
+    provider_names.sort();
 
-	return `<!doctype html>
+    let mut provider_links = Vec::with_capacity(provider_names.len());
+    let mut provider_options = Vec::with_capacity(provider_names.len());
+    for p in provider_names {
+        assert_safe_provider_name(p)?;
+        let esc = escape_xml(p);
+        provider_links.push(format!(r#"<a href="v1/{esc}.json">{esc}.json</a>"#));
+        provider_options.push(format!(r#"<option value="{esc}">{esc}</option>"#));
+    }
+
+    let provider_links_html = provider_links.join("\n\t\t\t\t");
+    let provider_options_html = provider_options.join("");
+
+    let html = format!(
+        r##"<!doctype html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
@@ -38,14 +42,14 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 	<title>free-llm-radar — Free LLM Status</title>
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
 	<style>
-		@font-face {
+		@font-face {{
 			font-family: "Paper Mono";
 			src: url("fonts/PaperMono-Variable.woff2") format("woff2");
 			font-weight: 100 800;
 			font-style: normal;
 			font-display: swap;
-		}
-		:root {
+		}}
+		:root {{
 			color-scheme: dark;
 			--bg: #0b0f17;
 			--panel: #111827;
@@ -57,59 +61,59 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 			--danger: #ef4444;
 			--info: #38bdf8;
 			--font-mono: "Paper Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-		}
-		* { box-sizing: border-box; }
-		body {
+		}}
+		* {{ box-sizing: border-box; }}
+		body {{
 			margin: 0;
 			font-family: var(--font-mono);
 			background: var(--bg);
 			color: var(--text);
 			line-height: 1.45;
-		}
-		input, select, button { font-family: inherit; }
-		.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
-		header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
-		.brand { display: inline-flex; align-items: center; gap: 10px; }
-		.brand-logo { width: 28px; height: 28px; display: block; flex-shrink: 0; }
-		h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
-		.meta { color: var(--muted); font-size: 0.85rem; }
-		.meta a { color: var(--info); text-decoration: none; margin-left: 12px; }
-		.meta a:hover { text-decoration: underline; }
-		.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
-		.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-		.kpi .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-		.kpi .value { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
-		.filters {
+		}}
+		input, select, button {{ font-family: inherit; }}
+		.wrap {{ max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }}
+		header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }}
+		.brand {{ display: inline-flex; align-items: center; gap: 10px; }}
+		.brand-logo {{ width: 28px; height: 28px; display: block; flex-shrink: 0; }}
+		h1 {{ font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }}
+		.meta {{ color: var(--muted); font-size: 0.85rem; }}
+		.meta a {{ color: var(--info); text-decoration: none; margin-left: 12px; }}
+		.meta a:hover {{ text-decoration: underline; }}
+		.kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }}
+		.kpi {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }}
+		.kpi .label {{ color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }}
+		.kpi .value {{ font-size: 1.55rem; font-weight: 700; margin-top: 4px; }}
+		.filters {{
 			display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
 			background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
 			padding: 12px 14px; margin-bottom: 16px;
-		}
-		.filters input[type="search"], .filters input[type="number"], .filters select {
+		}}
+		.filters input[type="search"], .filters input[type="number"], .filters select {{
 			background: #0f172a; color: var(--text); border: 1px solid #334155;
 			border-radius: 6px; padding: 6px 10px; font-size: 0.86rem;
-		}
-		.filters input[type="search"] { min-width: 220px; flex: 1; }
-		.filters input[type="number"] { width: 125px; }
-		.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; color: var(--muted); cursor: pointer; }
-		.table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; margin-bottom: 24px; }
-		table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-		th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-		th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; background: #0f172a; }
-		tr:last-child td { border-bottom: none; }
-		code { font-family: var(--font-mono); font-size: 0.81rem; }
-		.badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
-		.b-ok { background: rgba(16,185,129,.16); color: #6ee7b7; }
-		.b-warn { background: rgba(245,158,11,.18); color: #fcd34d; }
-		.b-danger { background: rgba(239,68,68,.18); color: #fca5a5; }
-		.b-info { background: rgba(56,189,248,.16); color: #7dd3fc; }
-		.b-muted { background: #1f2937; color: #9ca3af; }
-		h2 { font-size: 1.05rem; margin: 0 0 10px; }
-		.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
-		.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-		.timeline { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
-		.timeline li { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; display: flex; flex-direction: column; gap: 2px; }
-		.timeline li:last-child { border-bottom: none; }
-		.muted { color: var(--muted); }
+		}}
+		.filters input[type="search"] {{ min-width: 220px; flex: 1; }}
+		.filters input[type="number"] {{ width: 125px; }}
+		.chk {{ display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; color: var(--muted); cursor: pointer; }}
+		.table-wrap {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; margin-bottom: 24px; }}
+		table {{ width: 100%; border-collapse: collapse; font-size: 0.84rem; }}
+		th, td {{ text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }}
+		th {{ color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; background: #0f172a; }}
+		tr:last-child td {{ border-bottom: none; }}
+		code {{ font-family: var(--font-mono); font-size: 0.81rem; }}
+		.badge {{ display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }}
+		.b-ok {{ background: rgba(16,185,129,.16); color: #6ee7b7; }}
+		.b-warn {{ background: rgba(245,158,11,.18); color: #fcd34d; }}
+		.b-danger {{ background: rgba(239,68,68,.18); color: #fca5a5; }}
+		.b-info {{ background: rgba(56,189,248,.16); color: #7dd3fc; }}
+		.b-muted {{ background: #1f2937; color: #9ca3af; }}
+		h2 {{ font-size: 1.05rem; margin: 0 0 10px; }}
+		.grid-2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }}
+		.panel {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }}
+		.timeline {{ list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }}
+		.timeline li {{ padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; display: flex; flex-direction: column; gap: 2px; }}
+		.timeline li:last-child {{ border-bottom: none; }}
+		.muted {{ color: var(--muted); }}
 	</style>
 </head>
 <body>
@@ -122,7 +126,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 			<div class="meta">
 				Updated <span id="updated-at"></span>
 				<a href="v1/all.json">all.json</a>
-				${providerLinks}
+				{provider_links_html}
 				<a href="feed.xml">RSS</a>
 				<a href="badge.svg">Badge</a>
 			</div>
@@ -139,7 +143,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 			<input id="f-search" type="search" placeholder="Search model ID, provider, notes…">
 			<select id="f-provider" aria-label="Provider">
 				<option value="all">All providers</option>
-				${providerOptions}
+				{provider_options_html}
 			</select>
 			<select id="f-profile" aria-label="Profile">
 				<option value="all">All profiles</option>
@@ -200,7 +204,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 		</div>
 	</div>
 
-	<script id="radar-data" type="application/json">${embeddedJson}</script>
+	<script id="radar-data" type="application/json">{embedded_json}</script>
 	<script>
 		const DATA = JSON.parse(document.getElementById("radar-data").textContent);
 		document.getElementById("updated-at").textContent = DATA.generatedAt;
@@ -214,16 +218,16 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 		const privacyClass = (p) => p === "standard" ? "b-ok" : p === "router" ? "b-info" : p === "stealth" ? "b-warn" : "b-danger";
 		const eventClass = (k) => k === "added" || k === "reinstated" ? "b-ok" : k === "flipped_paid" || k === "removed" ? "b-danger" : "b-warn";
 
-		function probeSummary(probes) {
+		function probeSummary(probes) {{
 			if (!probes) return '<span class="badge b-muted">unprobed</span>';
-			const p = (label, o) => {
+			const p = (label, o) => {{
 				if (!o || o.skipped) return "";
 				return '<span class="badge ' + (o.ok ? "b-ok" : "b-danger") + '">' + label + "</span> ";
-			};
+			}};
 			return p("chat", probes.chatText) + p("tool", probes.toolCall) + p("noR", probes.reasoningDisableable) + p("json", probes.jsonExtraction) + p("math", probes.financeMath);
-		}
+		}}
 
-		function renderModels() {
+		function renderModels() {{
 			const q = document.getElementById("f-search").value.trim().toLowerCase();
 			const prov = document.getElementById("f-provider").value;
 			const prof = document.getElementById("f-profile").value;
@@ -236,7 +240,7 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 			const minUpRaw = document.getElementById("f-min-up").value;
 			const minUp = minUpRaw === "" ? null : Number(minUpRaw) / 100;
 
-			const filtered = DATA.models.filter((m) => {
+			const filtered = DATA.models.filter((m) => {{
 				if (prov !== "all" && m.provider !== prov) return false;
 				if (prof !== "all" && !(m.profiles || []).includes(prof)) return false;
 				if (priv !== "all" && m.privacyTier !== priv) return false;
@@ -245,19 +249,19 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 				if (hideToolOnly && m.toolOnly) return false;
 				if (maxLat !== null && (m.health.latencyP50Ms == null || m.health.latencyP50Ms > maxLat)) return false;
 				if (minUp !== null && (m.health.successRate7d == null || m.health.successRate7d < minUp)) return false;
-				if (q) {
+				if (q) {{
 					const hay = [m.provider, m.id, m.notes || "", m.kind, m.privacyTier].join(" ").toLowerCase();
 					if (!hay.includes(q)) return false;
-				}
+				}}
 				return true;
-			});
+			}});
 
 			const body = document.getElementById("models-body");
-			if (filtered.length === 0) {
+			if (filtered.length === 0) {{
 				body.innerHTML = '<tr><td colspan="12" class="muted">No matching free models.</td></tr>';
 				return;
-			}
-			body.innerHTML = filtered.map((m) => {
+			}}
+			body.innerHTML = filtered.map((m) => {{
 				const up = m.health.successRate7d == null ? "—" : Math.round(m.health.successRate7d * 100) + "%";
 				const lat = m.health.latencyP50Ms == null ? "—" : m.health.latencyP50Ms + "ms";
 				const profBadges = (m.profiles || []).map((p) => '<span class="badge b-info">' + esc(p) + '</span>').join(" ") || "—";
@@ -275,54 +279,54 @@ export function renderStatusPage(data: AllProvidersOutput): string {
 					+ "<td>" + esc(lat) + "</td>"
 					+ "<td>" + profBadges + "</td>"
 					+ "</tr>";
-			}).join("");
-		}
+			}}).join("");
+		}}
 
-		function renderTimeline() {
+		function renderTimeline() {{
 			const el = document.getElementById("timeline");
-			if (!DATA.events.length) {
+			if (!DATA.events.length) {{
 				el.innerHTML = '<li class="muted">No events recorded yet.</li>';
 				return;
-			}
+			}}
 			el.innerHTML = DATA.events.slice(0, 40).map((ev) =>
 				'<li><div><span class="badge ' + eventClass(ev.kind) + '">' + esc(ev.kind) + '</span> '
 				+ '<span class="muted">' + esc(ev.provider) + " · " + esc(ev.detectedAt.slice(0, 16).replace("T", " ")) + " UTC</span></div>"
 				+ "<div>" + esc(ev.summary) + "</div></li>"
 			).join("");
-		}
+		}}
 
-		function renderRevoked() {
+		function renderRevoked() {{
 			const el = document.getElementById("revoked-body");
-			if (!DATA.revoked.length) {
+			if (!DATA.revoked.length) {{
 				el.innerHTML = '<tr><td colspan="5" class="muted">No revoked tombstones.</td></tr>';
 				return;
-			}
+			}}
 			el.innerHTML = DATA.revoked.map((r) =>
 				"<tr><td>" + esc(r.provider) + "</td><td><code>" + esc(r.id) + "</code></td>"
 				+ "<td>" + esc(r.reason) + "</td>"
 				+ '<td>' + (r.looksFreeBySuffix ? '<span class="badge b-danger">yes</span>' : "no") + "</td>"
 				+ "<td>" + esc(String(r.detectedAt).slice(0, 10)) + "</td></tr>"
 			).join("");
-		}
+		}}
 
-		for (const id of ["f-search","f-provider","f-profile","f-privacy","f-max-lat","f-min-up","f-tools","f-vision","f-no-tool-only"]) {
+		for (const id of ["f-search","f-provider","f-profile","f-privacy","f-max-lat","f-min-up","f-tools","f-vision","f-no-tool-only"]) {{
 			document.getElementById(id).addEventListener("input", renderModels);
 			document.getElementById(id).addEventListener("change", renderModels);
-		}
+		}}
 		renderModels();
 		renderTimeline();
 		renderRevoked();
 	</script>
 </body>
 </html>
-`;
+"##
+    );
+    Ok(html)
 }
 
-export async function emitStatusPage(
-	publicDir: string,
-	allOutput: AllProvidersOutput,
-): Promise<string> {
-	const filePath = join(publicDir, "index.html");
-	await writeTextAtomic(filePath, renderStatusPage(allOutput));
-	return filePath;
+pub fn emit_status_page(public_dir: &Path, all_output: &AllProvidersOutput) -> Result<PathBuf> {
+    let file_path = public_dir.join("index.html");
+    let html = render_status_page(all_output)?;
+    write_text_atomic(&file_path, &html)?;
+    Ok(file_path)
 }
