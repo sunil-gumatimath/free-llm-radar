@@ -1,0 +1,68 @@
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: free-llm-radar:latest
+    command: ["serve", "--host", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
+    ports:
+      - "${RADAR_HOST_PORT:-8080}:8080"
+    volumes:
+      - ./public:/app/public:ro
+    environment:
+      RADAR_PUBLIC_DIR: /app/public
+      RADAR_SERVE_HOST: 0.0.0.0
+      RADAR_SERVE_PORT: "8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"ok\":true' <&3",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  radar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: free-llm-radar:latest
+    profiles: ["cli"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KILO_API_KEY: ${KILO_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      RADAR_PROVIDERS: ${RADAR_PROVIDERS:-kilo,openrouter}
+      KILO_BASE_URL: ${KILO_BASE_URL:-https://api.kilo.ai/api/gateway}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      RADAR_PROBE_TIMEOUT_MS: ${RADAR_PROBE_TIMEOUT_MS:-20000}
+      RADAR_PROBE_CONCURRENCY: ${RADAR_PROBE_CONCURRENCY:-2}
+      RADAR_PROBE_MAX_REQUESTS: ${RADAR_PROBE_MAX_REQUESTS:-150}
+      RADAR_PROBE_MAX_DURATION_MS: ${RADAR_PROBE_MAX_DURATION_MS:-300000}
+      RADAR_FETCH_TIMEOUT_MS: ${RADAR_FETCH_TIMEOUT_MS:-20000}
+      RADAR_PROBE_FRESH_HOURS: ${RADAR_PROBE_FRESH_HOURS:-}
+      RADAR_MAX_PROVIDER_AGE_HOURS: ${RADAR_MAX_PROVIDER_AGE_HOURS:-48}
+      RADAR_HISTORY_RETENTION_DAYS: ${RADAR_HISTORY_RETENTION_DAYS:-30}
+      RADAR_TOMBSTONE_RETENTION_DAYS: ${RADAR_TOMBSTONE_RETENTION_DAYS:-180}
+      RADAR_MAX_EVENTS: ${RADAR_MAX_EVENTS:-200}
+      RADAR_ALLOW_STEALTH_CODING: ${RADAR_ALLOW_STEALTH_CODING:-false}
+      RADAR_ALLOW_TRAIN_CODING: ${RADAR_ALLOW_TRAIN_CODING:-false}
+      RADAR_MIN_CATALOG_RATIO: ${RADAR_MIN_CATALOG_RATIO:-0.5}
+      RADAR_MIN_FREE_RATIO: ${RADAR_MIN_FREE_RATIO:-0.5}
+      RADAR_MIN_FREE_COUNT: ${RADAR_MIN_FREE_COUNT:-1}
+      RADAR_MIN_CUMULATIVE_FREE_RATIO: ${RADAR_MIN_CUMULATIVE_FREE_RATIO:-0.25}
+      RADAR_FEED_SITE_URL: ${RADAR_FEED_SITE_URL:-https://sunil-gumatimath.github.io/free-llm-radar}
+      RADAR_DATA_DIR: /app/data
+      RADAR_PUBLIC_DIR: /app/public
+      RADAR_README_PATH: /app/README.md
+    volumes:
+      - ./data:/app/data
+      - ./public:/app/public
+      - ./README.md:/app/README.md

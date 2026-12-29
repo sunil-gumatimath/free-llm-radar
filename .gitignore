@@ -1,4 +1,5 @@
-node_modules/
+/target
+data/.radar.lock
 .env
 .env.*
 !.env.example
