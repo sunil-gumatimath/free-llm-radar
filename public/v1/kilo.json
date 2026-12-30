@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "kilo",
-  "generatedAt": "2026-12-30T05:41:07.952Z",
+  "generatedAt": "2026-12-30T13:54:54.466Z",
   "source": "https://api.kilo.ai/api/gateway/models",
   "catalogCount": 482,
   "models": [
@@ -49,7 +49,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -109,7 +109,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -179,7 +179,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -239,7 +239,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -296,7 +296,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -357,7 +357,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -429,7 +429,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -503,7 +503,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.853Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -566,7 +566,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -626,7 +626,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -685,7 +685,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-21T14:41:00.856Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -737,7 +737,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -793,7 +793,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -847,7 +847,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2026-12-30T05:41:07.952Z",
+        "lastSeenAt": "2026-12-30T13:54:54.466Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
