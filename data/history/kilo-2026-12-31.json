@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-31",
-  "capturedAt": "2026-12-31T05:43:17.710Z",
+  "capturedAt": "2026-12-31T14:08:36.968Z",
   "provider": "kilo",
   "source": "https://api.kilo.ai/api/gateway/models",
-  "catalogCount": 482,
+  "catalogCount": 481,
   "freeIds": [
     "kilo-auto/free",
     "liquid/lfm-3-1.7b:free",
