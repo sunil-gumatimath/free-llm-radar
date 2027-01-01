@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2027-01-01",
-  "capturedAt": "2027-01-01T15:56:18.789Z",
+  "capturedAt": "2027-01-01T16:15:54.741Z",
   "provider": "kilo",
   "source": "https://api.kilo.ai/api/gateway/models",
   "catalogCount": 484,
@@ -40,8 +40,8 @@
       "detectedAt": "2027-01-01T15:56:18.789Z",
       "summary": "Reinstated to free tier: nvidia/nemotron-3-ultra-550b-a55b:free (previously removed_from_catalog on 2026-12-28)",
       "details": {
-        "previousReason": "removed_from_catalog",
-        "previousDetectedAt": "2026-12-28T15:57:50.153Z"
+        "previousDetectedAt": "2026-12-28T15:57:50.153Z",
+        "previousReason": "removed_from_catalog"
       }
     }
   ]
