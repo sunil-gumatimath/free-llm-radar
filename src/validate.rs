@@ -19,7 +19,7 @@ static SCHEME_RE: LazyLock<Regex> =
 static FIXTURE_SCHEME_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^fixture://").unwrap());
 
-const VALID_KINDS: &[&str] = &[
+pub(crate) const VALID_KINDS: &[&str] = &[
     "chat",
     "moderation",
     "audio",
@@ -29,10 +29,10 @@ const VALID_KINDS: &[&str] = &[
     "router",
     "unknown",
 ];
-const VALID_PRIVACY: &[&str] = &["standard", "router", "stealth", "logged-upstream"];
-const VALID_FREE_SOURCES: &[&str] = &["isFree", "pricing"];
-const VALID_REVOKED_REASONS: &[&str] = &["flipped_paid", "removed_from_catalog"];
-const VALID_EVENT_KINDS: &[&str] = &[
+pub(crate) const VALID_PRIVACY: &[&str] = &["standard", "router", "stealth", "logged-upstream"];
+pub(crate) const VALID_FREE_SOURCES: &[&str] = &["isFree", "pricing"];
+pub(crate) const VALID_REVOKED_REASONS: &[&str] = &["flipped_paid", "removed_from_catalog"];
+pub(crate) const VALID_EVENT_KINDS: &[&str] = &[
     "added",
     "removed",
     "flipped_paid",
@@ -40,7 +40,7 @@ const VALID_EVENT_KINDS: &[&str] = &[
     "capability_changed",
     "privacy_changed",
 ];
-const VALID_PROFILES: &[&str] = &["coding-agent", "finance-json", "fast-chat"];
+pub(crate) const VALID_PROFILES: &[&str] = &["coding-agent", "finance-json", "fast-chat"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidationResult {
@@ -54,25 +54,38 @@ fn is_non_empty_string(value: Option<&Value>) -> Option<&str> {
         .filter(|s| !s.trim().is_empty())
 }
 
-fn is_iso_date(value: Option<&Value>) -> bool {
+pub(crate) fn is_iso_date(value: Option<&Value>) -> bool {
     value
         .and_then(|v| v.as_str())
         .and_then(parse_iso_ms)
         .is_some()
 }
 
-fn is_string_array(value: Option<&Value>) -> bool {
+pub(crate) fn is_string_array(value: Option<&Value>) -> bool {
     value
         .and_then(|v| v.as_array())
         .map(|arr| arr.iter().all(|v| v.is_string()))
         .unwrap_or(false)
 }
 
-fn is_finite_non_neg(value: Option<&Value>) -> bool {
+pub(crate) fn is_finite_non_neg(value: Option<&Value>) -> bool {
     value
         .and_then(|v| v.as_f64())
         .map(|f| f.is_finite() && f >= 0.0)
         .unwrap_or(false)
+}
+
+pub(crate) fn is_safe_source_string(source: &str) -> bool {
+    if source.trim().is_empty() {
+        return false;
+    }
+    if HTTP_SCHEME_RE.is_match(source) {
+        return validate_service_url(source, "source").is_ok();
+    }
+    if SCHEME_RE.is_match(source) && !FIXTURE_SCHEME_RE.is_match(source) {
+        return false;
+    }
+    true
 }
 
 fn validate_source_field(value: Option<&Value>, path: &str, errors: &mut Vec<String>) {
@@ -86,12 +99,12 @@ fn validate_source_field(value: Option<&Value>, path: &str, errors: &mut Vec<Str
         }
         return;
     }
-    if SCHEME_RE.is_match(s) && !FIXTURE_SCHEME_RE.is_match(s) {
+    if !is_safe_source_string(s) {
         errors.push(format!(r#"{path}: unsafe source scheme "{s}""#));
     }
 }
 
-fn validate_probe_outcome(value: Option<&Value>, path: &str, errors: &mut Vec<String>) {
+pub(crate) fn validate_probe_outcome(value: Option<&Value>, path: &str, errors: &mut Vec<String>) {
     let Some(obj) = value.and_then(|v| v.as_object()) else {
         errors.push(format!("{path}: expected object"));
         return;
@@ -1069,7 +1082,7 @@ pub fn validate_published_outputs(public_dir: &Path) -> Result<usize> {
         } else {
             assert_valid(&validate_provider_output(&json, "$"), &format!("v1/{file}"))?;
             let parsed: ProviderOutput = serde_json::from_value(json.clone())?;
-            let expected_name = file.trim_end_matches(".json");
+            let expected_name = file.strip_suffix(".json").unwrap_or(file);
             if parsed.provider != expected_name {
                 bail!(
                     r#"Provider mismatch in v1/{file}: expected "{expected_name}", got "{}"."#,
@@ -1142,7 +1155,7 @@ pub fn validate_published_outputs(public_dir: &Path) -> Result<usize> {
             &format!("v1/profiles/{file}"),
         )?;
         let parsed: ProfileOutput = serde_json::from_value(json.clone())?;
-        let expected_profile = file.trim_end_matches(".json");
+        let expected_profile = file.strip_suffix(".json").unwrap_or(file);
         if parsed.profile.as_str() != expected_profile {
             bail!(
                 r#"Profile mismatch in v1/profiles/{file}: expected "{expected_profile}", got "{}"."#,

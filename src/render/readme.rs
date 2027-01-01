@@ -1,12 +1,9 @@
-use std::fs;
-use std::path::Path;
 use std::sync::LazyLock;
 
 use anyhow::{bail, Result};
 use regex::Regex;
 
 use crate::profiles::empty_profiles;
-use crate::state::write_text_atomic;
 use crate::types::{locale_cmp, ActiveModelState, ProbeOutcome, ProviderState, RevokedEntry};
 
 pub const README_START_MARKER: &str = "<!-- RADAR:TABLE:START -->";
@@ -19,11 +16,11 @@ fn format_tokens(value: Option<u64>) -> String {
         return "—".to_string();
     };
     if v >= 1_000_000 {
-        let m = (v as f64) / 1_000_000.0;
-        if m.fract() == 0.0 {
-            format!("{}M", m as u64)
+        let rounded = ((v as f64) / 100_000.0).round() / 10.0;
+        if rounded.fract() == 0.0 {
+            format!("{}M", rounded as u64)
         } else {
-            format!("{m:.1}M")
+            format!("{rounded:.1}M")
         }
     } else if v >= 1_000 {
         format!("{}K", ((v as f64) / 1_000.0).round() as u64)
@@ -238,11 +235,4 @@ pub fn replace_readme_section(readme_content: &str, section: &str) -> Result<Str
     let before = &readme_content[..start_idx + README_START_MARKER.len()];
     let after = &readme_content[end_idx..];
     Ok(format!("{before}\n{section}\n{after}"))
-}
-
-pub fn update_readme_table(readme_path: &Path, states: &[ProviderState]) -> Result<()> {
-    let existing = fs::read_to_string(readme_path)?;
-    let section = render_multi_provider_readme_section(states);
-    let updated = replace_readme_section(&existing, &section)?;
-    write_text_atomic(readme_path, &updated)
 }

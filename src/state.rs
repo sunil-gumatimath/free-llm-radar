@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::LazyLock;
@@ -12,21 +12,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::adapters::shared::is_reserved_id;
-use crate::config::validate_service_url;
 use crate::types::{
     locale_cmp, parse_iso_ms, ChangeEvent, HistorySnapshot, OverridesFile, ProviderState,
     RadarState, TrackedConsumer, TrackedConsumersFile,
+};
+use crate::validate::{
+    is_finite_non_neg, is_iso_date, is_safe_source_string, is_string_array, validate_probe_outcome,
+    VALID_EVENT_KINDS, VALID_FREE_SOURCES, VALID_KINDS, VALID_PRIVACY, VALID_PROFILES,
+    VALID_REVOKED_REASONS,
 };
 
 pub const RADAR_MANIFEST_FILE: &str = ".radar-manifest.json";
 
 static SAFE_PROVIDER_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9_-]{0,31}$").unwrap());
-static SCHEME_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^[a-z][a-z0-9+.-]*:").unwrap());
-static HTTP_SCHEME_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^https?://").unwrap());
-static FIXTURE_SCHEME_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^fixture://").unwrap());
 static DRIVE_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z]:").unwrap());
 static LEGACY_BADGE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^badge-[a-z0-9][a-z0-9_-]{0,31}\.svg$").unwrap());
@@ -37,29 +36,6 @@ static LEGACY_PROFILE_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static HISTORY_FILE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:[a-z0-9_-]+-)?(\d{4}-\d{2}-\d{2})\.json$").unwrap());
-
-const VALID_KINDS: &[&str] = &[
-    "chat",
-    "moderation",
-    "audio",
-    "image",
-    "embedding",
-    "video",
-    "router",
-    "unknown",
-];
-const VALID_PRIVACY: &[&str] = &["standard", "router", "stealth", "logged-upstream"];
-const VALID_FREE_SOURCES: &[&str] = &["isFree", "pricing"];
-const VALID_REVOKED_REASONS: &[&str] = &["flipped_paid", "removed_from_catalog"];
-const VALID_EVENT_KINDS: &[&str] = &[
-    "added",
-    "removed",
-    "flipped_paid",
-    "reinstated",
-    "capability_changed",
-    "privacy_changed",
-];
-const VALID_PROFILE_KEYS: &[&str] = &["coding-agent", "finance-json", "fast-chat"];
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -108,43 +84,6 @@ pub fn assert_safe_provider_name(provider: &str) -> Result<()> {
     Ok(())
 }
 
-fn is_iso_string(value: Option<&Value>) -> bool {
-    match value {
-        Some(Value::String(s)) => parse_iso_ms(s).is_some(),
-        _ => false,
-    }
-}
-
-fn is_string_array(value: Option<&Value>) -> bool {
-    match value {
-        Some(Value::Array(arr)) => arr.iter().all(|v| v.is_string()),
-        _ => false,
-    }
-}
-
-fn is_finite_non_neg(value: Option<&Value>) -> bool {
-    match value {
-        Some(Value::Number(n)) => n
-            .as_f64()
-            .map(|f| f.is_finite() && f >= 0.0)
-            .unwrap_or(false),
-        _ => false,
-    }
-}
-
-pub fn is_safe_source_string(source: &str) -> bool {
-    if source.trim().is_empty() {
-        return false;
-    }
-    if HTTP_SCHEME_RE.is_match(source) {
-        return validate_service_url(source, "source").is_ok();
-    }
-    if SCHEME_RE.is_match(source) && !FIXTURE_SCHEME_RE.is_match(source) {
-        return false;
-    }
-    true
-}
-
 pub fn read_json_value(file_path: &Path) -> Result<Option<Value>> {
     match fs::read_to_string(file_path) {
         Ok(raw) => {
@@ -177,15 +116,17 @@ pub fn write_bytes_atomic(file_path: &Path, bytes: &[u8]) -> Result<()> {
         .map(|p| p.join(&tmp_name))
         .unwrap_or_else(|| PathBuf::from(&tmp_name));
 
-    fs::write(&tmp_path, bytes)?;
+    {
+        let mut tmp_file = File::create(&tmp_path)?;
+        tmp_file.write_all(bytes)?;
+        tmp_file.sync_all()?;
+    }
     match fs::rename(&tmp_path, file_path) {
         Ok(()) => Ok(()),
         Err(err) => {
             // Single-file bind mounts in Docker (e.g. ./README.md:/app/README.md) reject rename
             // with EXDEV (18) or EBUSY (16); fall back to in-place write + cleanup.
-            let raw_os = err.raw_os_error();
-            let is_bind_mount_err = matches!(raw_os, Some(16) | Some(18))
-                || matches!(err.kind(), ErrorKind::PermissionDenied);
+            let is_bind_mount_err = matches!(err.raw_os_error(), Some(16) | Some(18));
             if is_bind_mount_err {
                 let write_res = fs::write(file_path, bytes);
                 let _ = fs::remove_file(&tmp_path);
@@ -442,25 +383,10 @@ pub fn replace_directory_atomic(stage_dir: &Path, target_dir: &Path) -> Result<(
 }
 
 fn validate_probe_outcome_state(value: Option<&Value>, label: &str) -> Result<()> {
-    let Some(obj) = value.and_then(|v| v.as_object()) else {
-        bail!("Invalid state.json: {label} must be an object with boolean ok.");
-    };
-    if !matches!(obj.get("ok"), Some(Value::Bool(_))) {
-        bail!("Invalid state.json: {label} must be an object with boolean ok.");
-    }
-    if let Some(lat) = obj.get("latencyMs") {
-        if !is_finite_non_neg(Some(lat)) {
-            bail!("Invalid state.json: {label}.latencyMs must be non-negative.");
-        }
-    }
-    if let Some(score) = obj.get("score") {
-        let valid = score
-            .as_f64()
-            .map(|f| f.is_finite() && (0.0..=1.0).contains(&f))
-            .unwrap_or(false);
-        if !valid {
-            bail!("Invalid state.json: {label}.score must be in [0, 1].");
-        }
+    let mut errors = Vec::new();
+    validate_probe_outcome(value, label, &mut errors);
+    if let Some(first) = errors.into_iter().next() {
+        bail!("Invalid state.json: {first}");
     }
     Ok(())
 }
@@ -476,7 +402,7 @@ fn validate_health_state(value: &Value, label: &str) -> Result<()> {
         let Some(so) = s.as_object() else {
             bail!("Invalid state.json: {label}.samples[{i}] is malformed.");
         };
-        if !is_iso_string(so.get("at")) || !matches!(so.get("ok"), Some(Value::Bool(_))) {
+        if !is_iso_date(so.get("at")) || !matches!(so.get("ok"), Some(Value::Bool(_))) {
             bail!("Invalid state.json: {label}.samples[{i}] is malformed.");
         }
     }
@@ -557,7 +483,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
                 "Invalid state.json: providers.{name}.source must be a safe URL or identifier."
             ),
         }
-        if !is_iso_string(ps.get("lastRunAt")) {
+        if !is_iso_date(ps.get("lastRunAt")) {
             bail!("Invalid state.json: providers.{name}.lastRunAt must be an ISO date.");
         }
         if !is_finite_non_neg(ps.get("lastCatalogCount")) {
@@ -646,7 +572,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
                     }
                 }
             }
-            if !is_iso_string(model.get("firstSeenAt")) || !is_iso_string(model.get("lastSeenAt")) {
+            if !is_iso_date(model.get("firstSeenAt")) || !is_iso_date(model.get("lastSeenAt")) {
                 bail!("Invalid state.json: {m_label}.firstSeenAt/lastSeenAt must be ISO dates.");
             }
             if !is_string_array(model.get("tags")) {
@@ -695,7 +621,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
                 let Some(probes) = probes_val.as_object() else {
                     bail!("Invalid state.json: {m_label}.probes is malformed.");
                 };
-                if !is_iso_string(probes.get("lastProbedAt")) {
+                if !is_iso_date(probes.get("lastProbedAt")) {
                     bail!("Invalid state.json: {m_label}.probes is malformed.");
                 }
                 for key in [
@@ -752,7 +678,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
             {
                 bail!("Invalid state.json: {r_label}.reason is invalid.");
             }
-            if !is_iso_string(entry.get("detectedAt")) {
+            if !is_iso_date(entry.get("detectedAt")) {
                 bail!("Invalid state.json: {r_label}.detectedAt must be an ISO date.");
             }
             if !matches!(entry.get("looksFreeBySuffix"), Some(Value::Bool(_))) {
@@ -769,7 +695,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
             let Some(profiles) = profiles_val.as_object() else {
                 bail!("Invalid state.json: providers.{name}.profiles must be an object.");
             };
-            for pk in VALID_PROFILE_KEYS {
+            for pk in VALID_PROFILES {
                 if !is_string_array(profiles.get(*pk)) {
                     bail!("Invalid state.json: providers.{name}.profiles.{pk} must be string[].");
                 }
@@ -796,7 +722,7 @@ pub fn validate_state_value(raw: &Value, data_dir: &Path) -> Result<RadarState> 
                 || ev_provider.is_none()
                 || ev_model_id.is_none()
                 || ev_qid.is_none()
-                || !is_iso_string(ev.get("detectedAt"))
+                || !is_iso_date(ev.get("detectedAt"))
                 || ev_summary.is_none()
             {
                 bail!("Invalid state.json: providers.{name}.events[{i}] is malformed.");
@@ -906,7 +832,7 @@ pub fn validate_overrides_value(raw: &Value, data_dir: &Path) -> Result<Override
             {
                 bail!("Invalid overrides.json: seedRevoked[{i}].reason is invalid.");
             }
-            if !is_iso_string(entry.get("detectedAt")) {
+            if !is_iso_date(entry.get("detectedAt")) {
                 bail!("Invalid overrides.json: seedRevoked[{i}].detectedAt must be an ISO date.");
             }
             if let Some(q) = entry.get("qualifiedId") {
@@ -976,7 +902,7 @@ pub fn validate_tracked_consumers_value(
         if let Err(err) = assert_safe_provider_name(provider) {
             bail!("{label}.provider: {err}");
         }
-        if !is_iso_string(c.get("verifiedAt")) {
+        if !is_iso_date(c.get("verifiedAt")) {
             bail!("{label}.verifiedAt must be an ISO date.");
         }
         let verified_at = c.get("verifiedAt").and_then(|v| v.as_str()).unwrap();
@@ -1053,19 +979,23 @@ pub fn load_tracked_consumers(data_dir: &Path) -> Result<TrackedConsumersFile> {
     }
 }
 
-pub fn save_history_snapshot(
+pub fn write_history_snapshot(
     data_dir: &Path,
     provider_state: &ProviderState,
     new_events: &[ChangeEvent],
-    retention_days: u64,
-) -> Result<PathBuf> {
+) -> Result<(PathBuf, String)> {
     assert_safe_provider_name(&provider_state.provider)?;
     let date: String = provider_state.last_run_at.chars().take(10).collect();
     let history_dir = data_dir.join("history");
     let snapshot_path = history_dir.join(format!("{}-{}.json", provider_state.provider, date));
 
     let existing: Option<HistorySnapshot> = match read_json_value(&snapshot_path)? {
-        Some(v) => serde_json::from_value(v).ok(),
+        Some(v) => Some(serde_json::from_value(v).with_context(|| {
+            format!(
+                "Failed to parse history snapshot {}",
+                snapshot_path.display()
+            )
+        })?),
         None => None,
     };
 
@@ -1079,7 +1009,9 @@ pub fn save_history_snapshot(
         }
     }
     let mut events: Vec<ChangeEvent> = merged_events.into_values().collect();
-    events.sort_by(|a, b| locale_cmp(&b.detected_at, &a.detected_at));
+    events.sort_by(|a, b| {
+        locale_cmp(&b.detected_at, &a.detected_at).then_with(|| locale_cmp(&a.id, &b.id))
+    });
 
     let mut free_ids: Vec<String> = provider_state.active_models.keys().cloned().collect();
     free_ids.sort();
@@ -1099,11 +1031,21 @@ pub fn save_history_snapshot(
     };
 
     write_json_atomic(&snapshot_path, &snapshot)?;
-    prune_history(&history_dir, &date, retention_days)?;
+    Ok((snapshot_path, date))
+}
+
+pub fn save_history_snapshot(
+    data_dir: &Path,
+    provider_state: &ProviderState,
+    new_events: &[ChangeEvent],
+    retention_days: u64,
+) -> Result<PathBuf> {
+    let (snapshot_path, date) = write_history_snapshot(data_dir, provider_state, new_events)?;
+    prune_history(&data_dir.join("history"), &date, retention_days)?;
     Ok(snapshot_path)
 }
 
-fn prune_history(history_dir: &Path, current_date: &str, retention_days: u64) -> Result<()> {
+pub fn prune_history(history_dir: &Path, current_date: &str, retention_days: u64) -> Result<()> {
     let entries = match fs::read_dir(history_dir) {
         Ok(rd) => rd,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(()),
@@ -1112,7 +1054,8 @@ fn prune_history(history_dir: &Path, current_date: &str, retention_days: u64) ->
     let Some(curr_ms) = parse_iso_ms(&format!("{current_date}T00:00:00.000Z")) else {
         return Ok(());
     };
-    let cutoff_ms = curr_ms - (retention_days as i64) * 86_400_000;
+    let retention_ms = (retention_days.min(i64::MAX as u64) as i64).saturating_mul(86_400_000);
+    let cutoff_ms = curr_ms.saturating_sub(retention_ms);
     for entry in entries {
         let entry = entry?;
         let file = entry.file_name().to_string_lossy().into_owned();

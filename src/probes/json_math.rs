@@ -5,7 +5,10 @@ use std::time::Instant;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 
-use crate::probes::client::{ChatCompletionMessage, ChatCompletionRequest, ProbeClient};
+use crate::probes::client::{
+    is_account_abort_status, is_stop_status, ChatCompletionMessage, ChatCompletionRequest,
+    ProbeClient,
+};
 use crate::types::ProbeOutcome;
 
 static FENCE_START_RE: LazyLock<Regex> =
@@ -13,14 +16,6 @@ static FENCE_START_RE: LazyLock<Regex> =
 static FENCE_END_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*```$").unwrap());
 static CURRENCY_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[₹$€£¥%]\s*").unwrap());
 static THOUSANDS_COMMA_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r",(\d{3})\b").unwrap());
-
-fn is_stop_status(status: u16) -> bool {
-    matches!(status, 401 | 402 | 404 | 429)
-}
-
-fn is_account_abort_status(status: u16) -> bool {
-    matches!(status, 401 | 402 | 429)
-}
 
 fn parse_json_object(raw: &str) -> Option<Map<String, Value>> {
     let trimmed = raw.trim();

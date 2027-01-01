@@ -5,9 +5,10 @@ use serde_json::{json, Value};
 
 use free_llm_radar::state::{
     acquire_state_lock, assert_safe_provider_name, commit_public_directory, load_state,
-    load_tracked_consumers, replace_directory_atomic, validate_overrides_value,
-    validate_state_value, RADAR_MANIFEST_FILE,
+    load_tracked_consumers, prune_history, replace_directory_atomic, save_history_snapshot,
+    validate_overrides_value, validate_state_value, RADAR_MANIFEST_FILE,
 };
+use free_llm_radar::types::{ChangeEvent, ChangeEventKind, ProviderState};
 
 #[test]
 fn rejects_traversal_and_reserved_provider_names() {
@@ -211,4 +212,70 @@ fn rejects_malformed_tracked_consumers_and_null_state_and_locks_state_dir() {
     let lock = acquire_state_lock(dir.path()).unwrap();
     assert!(dir.path().join(".radar.lock").exists());
     drop(lock);
+}
+
+#[test]
+fn history_snapshot_merges_events_fails_on_bad_schema_and_prunes_safely() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = ProviderState {
+        provider: "kilo".to_string(),
+        source: "https://api.kilo.ai/api/gateway/models".to_string(),
+        last_run_at: "2026-12-20T12:00:00.000Z".to_string(),
+        last_catalog_count: 1,
+        peak_catalog_count: Some(1),
+        peak_free_count: Some(1),
+        active_models: Default::default(),
+        revoked: Default::default(),
+        profiles: None,
+        events: vec![],
+    };
+    let ev1 = ChangeEvent {
+        id: "kilo:added:a:2026-12-20T10:00:00.000Z".to_string(),
+        kind: ChangeEventKind::Added,
+        provider: "kilo".to_string(),
+        model_id: "a".to_string(),
+        qualified_id: "kilo/a".to_string(),
+        detected_at: "2026-12-20T10:00:00.000Z".to_string(),
+        summary: "added a".to_string(),
+        details: None,
+    };
+    let ev2 = ChangeEvent {
+        id: "kilo:added:b:2026-12-20T10:00:00.000Z".to_string(),
+        kind: ChangeEventKind::Added,
+        provider: "kilo".to_string(),
+        model_id: "b".to_string(),
+        qualified_id: "kilo/b".to_string(),
+        detected_at: "2026-12-20T10:00:00.000Z".to_string(),
+        summary: "added b".to_string(),
+        details: None,
+    };
+
+    let path = save_history_snapshot(dir.path(), &state, &[ev2], 30).unwrap();
+    save_history_snapshot(dir.path(), &state, &[ev1], 30).unwrap();
+    let parsed: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let ids: Vec<&str> = parsed["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["modelId"].as_str().unwrap())
+        .collect();
+    // Deterministic tie-breaker sorts a before b.
+    assert_eq!(ids, vec!["a", "b"]);
+
+    // Old file is pruned; huge retention_days never overflows or wipes files.
+    let history_dir = dir.path().join("history");
+    let old_file = history_dir.join("kilo-2026-10-01.json");
+    fs::write(&old_file, "{}").unwrap();
+    prune_history(&history_dir, "2026-12-20", u64::MAX).unwrap();
+    assert!(old_file.exists());
+    prune_history(&history_dir, "2026-12-20", 30).unwrap();
+    assert!(!old_file.exists());
+    assert!(path.exists());
+
+    // Schema-mismatched existing daily snapshot fails loudly instead of silently overwriting.
+    fs::write(&path, r#"{"wrong":true}"#).unwrap();
+    assert!(save_history_snapshot(dir.path(), &state, &[], 30)
+        .unwrap_err()
+        .to_string()
+        .contains("Failed to parse history snapshot"));
 }

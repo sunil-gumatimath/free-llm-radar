@@ -1,9 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 
 use anyhow::{bail, Result};
-use clap::{Arg, Command};
 use regex::Regex;
 use url::Url;
 
@@ -63,39 +62,169 @@ pub struct ParsedCli {
     pub config: RadarConfig,
 }
 
-static BOOLEAN_FLAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    HashSet::from([
-        "dry-run",
-        "allow-stealth",
-        "allow-train-on-prompts",
-        "allow-free-collapse",
-        "unsafe-disable-catalog-guard",
-    ])
-});
+struct FlagSpec {
+    name: &'static str,
+    value_name: Option<&'static str>,
+    help: &'static str,
+}
 
-static VALUE_FLAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    HashSet::from([
-        "base-url",
-        "providers",
-        "min-catalog-ratio",
-        "min-free-ratio",
-        "min-free-count",
-        "min-cumulative-free-ratio",
-        "max-provider-age-hours",
-        "as-of",
-        "concurrency",
-        "skip-fresh-hours",
-        "max-requests",
-        "models",
-        "data-dir",
-        "public-dir",
-        "readme-path",
-        "feed-url",
-        "tombstone-retention-days",
-        "host",
-        "port",
-    ])
-});
+const COMMAND_SPECS: &[(&str, &str)] = &[
+    (
+        "discover",
+        "Fetch provider catalogs, update state, public/ artifacts, and README",
+    ),
+    (
+        "probe",
+        "Re-check live catalogs and run double-gated capability probes",
+    ),
+    (
+        "diff",
+        "Print latest changelog, profiles, and consumer drift (offline)",
+    ),
+    (
+        "build",
+        "Re-render public/ artifacts and README table from persisted state (offline)",
+    ),
+    (
+        "validate",
+        "Validate published JSON schemas under public/v1/",
+    ),
+    (
+        "run",
+        "Discovery + bounded live probes (default skip-fresh-hours=20)",
+    ),
+    (
+        "serve",
+        "Serve the generated static dashboard from public/ over HTTP (default port 8080)",
+    ),
+];
+
+const FLAG_SPECS: &[FlagSpec] = &[
+    FlagSpec {
+        name: "providers",
+        value_name: Some("LIST"),
+        help: "Comma-separated providers (default: kilo,openrouter; env: RADAR_PROVIDERS)",
+    },
+    FlagSpec {
+        name: "base-url",
+        value_name: Some("URL"),
+        help: "Override Kilo Gateway base URL (env: KILO_BASE_URL)",
+    },
+    FlagSpec {
+        name: "dry-run",
+        value_name: None,
+        help: "Run without executing probes or writing files (env: RADAR_DRY_RUN)",
+    },
+    FlagSpec {
+        name: "models",
+        value_name: Some("IDS"),
+        help: "Limit probing to specific free model IDs (env: RADAR_PROBE_MODELS)",
+    },
+    FlagSpec {
+        name: "concurrency",
+        value_name: Some("N"),
+        help: "Concurrent models probed (1-4, default 2; env: RADAR_PROBE_CONCURRENCY)",
+    },
+    FlagSpec {
+        name: "skip-fresh-hours",
+        value_name: Some("HOURS"),
+        help: "Skip healthy models probed within N hours (env: RADAR_PROBE_FRESH_HOURS)",
+    },
+    FlagSpec {
+        name: "max-requests",
+        value_name: Some("N"),
+        help: "Max live HTTP inference requests per provider sweep (default 150; env: RADAR_PROBE_MAX_REQUESTS)",
+    },
+    FlagSpec {
+        name: "allow-stealth",
+        value_name: None,
+        help: "Opt stealth/* models into coding-agent profile (env: RADAR_ALLOW_STEALTH_CODING)",
+    },
+    FlagSpec {
+        name: "allow-train-on-prompts",
+        value_name: None,
+        help: "Opt mayTrainOnYourPrompts models into coding-agent profile (env: RADAR_ALLOW_TRAIN_CODING)",
+    },
+    FlagSpec {
+        name: "min-catalog-ratio",
+        value_name: Some("RATIO"),
+        help: "Fail-loud guard against truncated catalogs (default 0.5; env: RADAR_MIN_CATALOG_RATIO)",
+    },
+    FlagSpec {
+        name: "min-free-ratio",
+        value_name: Some("RATIO"),
+        help: "Fail-loud guard against sudden free-tier drop (default 0.5; env: RADAR_MIN_FREE_RATIO)",
+    },
+    FlagSpec {
+        name: "min-free-count",
+        value_name: Some("N"),
+        help: "Minimum absolute free model count (default 1; env: RADAR_MIN_FREE_COUNT)",
+    },
+    FlagSpec {
+        name: "min-cumulative-free-ratio",
+        value_name: Some("RATIO"),
+        help: "Cumulative floor vs peak free count (default 0.25; env: RADAR_MIN_CUMULATIVE_FREE_RATIO)",
+    },
+    FlagSpec {
+        name: "allow-free-collapse",
+        value_name: None,
+        help: "Intentionally override free-count collapse guards (env: RADAR_ALLOW_FREE_COLLAPSE)",
+    },
+    FlagSpec {
+        name: "unsafe-disable-catalog-guard",
+        value_name: None,
+        help: "Disable all catalog safety guards (env: RADAR_UNSAFE_DISABLE_GUARD)",
+    },
+    FlagSpec {
+        name: "max-provider-age-hours",
+        value_name: Some("HOURS"),
+        help: "Max provider snapshot age before marking stale (default 48; env: RADAR_MAX_PROVIDER_AGE_HOURS)",
+    },
+    FlagSpec {
+        name: "as-of",
+        value_name: Some("ISO"),
+        help: "Deterministic reference ISO-8601 timestamp",
+    },
+    FlagSpec {
+        name: "data-dir",
+        value_name: Some("DIR"),
+        help: "State/data directory override (default: data; env: RADAR_DATA_DIR)",
+    },
+    FlagSpec {
+        name: "public-dir",
+        value_name: Some("DIR"),
+        help: "Published output directory override (default: public; env: RADAR_PUBLIC_DIR)",
+    },
+    FlagSpec {
+        name: "readme-path",
+        value_name: Some("PATH"),
+        help: "README.md path override (default: README.md; env: RADAR_README_PATH)",
+    },
+    FlagSpec {
+        name: "feed-url",
+        value_name: Some("URL"),
+        help: "Public site URL for RSS feed links (env: RADAR_FEED_SITE_URL)",
+    },
+    FlagSpec {
+        name: "tombstone-retention-days",
+        value_name: Some("DAYS"),
+        help: "Days before removed_from_catalog tombstones expire (default 180; env: RADAR_TOMBSTONE_RETENTION_DAYS)",
+    },
+    FlagSpec {
+        name: "host",
+        value_name: Some("ADDR"),
+        help: "Bind host for `serve` command (default: 0.0.0.0; env: RADAR_SERVE_HOST)",
+    },
+    FlagSpec {
+        name: "port",
+        value_name: Some("PORT"),
+        help: "Bind port for `serve` command (default: 8080; env: RADAR_SERVE_PORT)",
+    },
+];
+
+fn find_flag_spec(name: &str) -> Option<&'static FlagSpec> {
+    FLAG_SPECS.iter().find(|spec| spec.name == name)
+}
 
 static LOOPBACK_IPV4_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$").expect("valid regex"));
@@ -115,42 +244,24 @@ fn is_falsy(s: &str) -> bool {
     matches!(s, "0" | "false" | "no" | "n" | "off")
 }
 
-/// Build the clap `Command` used for rich `--help` and `--version` output.
-pub fn build_clap_command() -> Command {
-    Command::new("free-llm-radar")
-        .version(env!("CARGO_PKG_VERSION"))
-        .about("Tracker, live probe runner, and catalog drift monitor for free LLM endpoints across Kilo Gateway and OpenRouter.")
-        .subcommand(Command::new("discover").about("Fetch provider catalogs, update state, public/ artifacts, and README"))
-        .subcommand(Command::new("probe").about("Re-check live catalogs and run double-gated capability probes"))
-        .subcommand(Command::new("diff").about("Print latest changelog, profiles, and consumer drift (offline)"))
-        .subcommand(Command::new("build").about("Re-render public/ artifacts and README table from persisted state (offline)"))
-        .subcommand(Command::new("validate").about("Validate published JSON schemas under public/v1/"))
-        .subcommand(Command::new("run").about("Discovery + bounded live probes (default skip-fresh-hours=20)"))
-        .subcommand(Command::new("serve").about("Serve the generated static dashboard from public/ over HTTP (default port 8080)"))
-        .arg(Arg::new("providers").long("providers").value_name("LIST").help("Comma-separated providers (default: kilo,openrouter)"))
-        .arg(Arg::new("base-url").long("base-url").value_name("URL").help("Override Kilo Gateway base URL"))
-        .arg(Arg::new("dry-run").long("dry-run").num_args(0..=1).value_name("BOOL").help("Run without executing probes or writing files"))
-        .arg(Arg::new("models").long("models").value_name("IDS").help("Limit probing to specific free model IDs"))
-        .arg(Arg::new("concurrency").long("concurrency").value_name("N").help("Concurrent models probed (1-4, default 2)"))
-        .arg(Arg::new("skip-fresh-hours").long("skip-fresh-hours").value_name("HOURS").help("Skip healthy models probed within N hours"))
-        .arg(Arg::new("max-requests").long("max-requests").value_name("N").help("Max live HTTP inference requests per provider sweep (default 150)"))
-        .arg(Arg::new("allow-stealth").long("allow-stealth").num_args(0..=1).value_name("BOOL").help("Opt stealth/* models into coding-agent profile"))
-        .arg(Arg::new("allow-train-on-prompts").long("allow-train-on-prompts").num_args(0..=1).value_name("BOOL").help("Opt mayTrainOnYourPrompts models into coding-agent profile"))
-        .arg(Arg::new("min-catalog-ratio").long("min-catalog-ratio").value_name("RATIO").help("Fail-loud guard against truncated catalogs (default 0.5)"))
-        .arg(Arg::new("min-free-ratio").long("min-free-ratio").value_name("RATIO").help("Fail-loud guard against sudden free-tier drop (default 0.5)"))
-        .arg(Arg::new("min-free-count").long("min-free-count").value_name("N").help("Minimum absolute free model count (default 1)"))
-        .arg(Arg::new("min-cumulative-free-ratio").long("min-cumulative-free-ratio").value_name("RATIO").help("Cumulative floor vs peak free count (default 0.25)"))
-        .arg(Arg::new("allow-free-collapse").long("allow-free-collapse").num_args(0..=1).value_name("BOOL").help("Intentionally override free-count collapse guards"))
-        .arg(Arg::new("unsafe-disable-catalog-guard").long("unsafe-disable-catalog-guard").num_args(0..=1).value_name("BOOL").help("Disable all catalog safety guards"))
-        .arg(Arg::new("max-provider-age-hours").long("max-provider-age-hours").value_name("HOURS").help("Max provider snapshot age before marking stale (default 48)"))
-        .arg(Arg::new("as-of").long("as-of").value_name("ISO").help("Deterministic reference ISO-8601 timestamp"))
-        .arg(Arg::new("data-dir").long("data-dir").value_name("DIR").help("State/data directory override (default: data)"))
-        .arg(Arg::new("public-dir").long("public-dir").value_name("DIR").help("Published output directory override (default: public)"))
-        .arg(Arg::new("readme-path").long("readme-path").value_name("PATH").help("README.md path override (default: README.md)"))
-        .arg(Arg::new("feed-url").long("feed-url").value_name("URL").help("Public site URL for RSS feed links"))
-        .arg(Arg::new("tombstone-retention-days").long("tombstone-retention-days").value_name("DAYS").help("Days before removed_from_catalog tombstones expire (default 180)"))
-        .arg(Arg::new("host").long("host").value_name("ADDR").help("Bind host for `serve` command (default: 0.0.0.0)"))
-        .arg(Arg::new("port").long("port").value_name("PORT").help("Bind port for `serve` command (default: 8080)"))
+pub fn render_help() -> String {
+    let mut out = String::new();
+    out.push_str("Tracker, live probe runner, and catalog drift monitor for free LLM endpoints across Kilo Gateway and OpenRouter.\n\n");
+    out.push_str("Usage: free-llm-radar [OPTIONS] [COMMAND]\n\nCommands:\n");
+    for (name, desc) in COMMAND_SPECS {
+        out.push_str(&format!("  {name:<10} {desc}\n"));
+    }
+    out.push_str("\nOptions:\n");
+    for spec in FLAG_SPECS {
+        let label = match spec.value_name {
+            Some(v) => format!("--{} <{v}>", spec.name),
+            None => format!("--{} [BOOL]", spec.name),
+        };
+        out.push_str(&format!("  {label:<38} {}\n", spec.help));
+    }
+    out.push_str("  -h, --help                             Print help\n");
+    out.push_str("  -V, --version                          Print version\n");
+    out
 }
 
 /// Returns `Some(exit_code)` if `--help`/`-h`/`--version`/`-V`/`help` was handled.
@@ -161,12 +272,10 @@ pub fn maybe_handle_help_or_version(argv: &[String]) -> Option<i32> {
     if !wants_help && !wants_version {
         return None;
     }
-    let mut cmd = build_clap_command();
     if wants_version && !wants_help {
-        println!("{}", cmd.render_version());
+        println!("free-llm-radar {}", env!("CARGO_PKG_VERSION"));
         return Some(0);
     }
-    // If a specific subcommand was requested with --help, show its help.
     let sub_name = if argv.first().map(|s| s.as_str()) == Some("help") {
         argv.get(1).map(|s| s.as_str())
     } else {
@@ -175,14 +284,13 @@ pub fn maybe_handle_help_or_version(argv: &[String]) -> Option<i32> {
             .map(|s| s.as_str())
     };
     if let Some(sub) = sub_name {
-        if let Some(sc) = cmd.find_subcommand_mut(sub) {
-            let _ = sc.print_long_help();
-            println!();
+        if let Some((name, desc)) = COMMAND_SPECS.iter().find(|(n, _)| *n == sub) {
+            println!("{desc}\n\nUsage: free-llm-radar {name} [OPTIONS]\n");
+            println!("{}", render_help());
             return Some(0);
         }
     }
-    let _ = cmd.print_long_help();
-    println!();
+    print!("{}", render_help());
     Some(0)
 }
 
@@ -245,11 +353,13 @@ fn env_int_strict(
     if trimmed.is_empty() {
         return Ok(fallback);
     }
-    let n = env_number_strict(env, key, fallback as f64, min as f64, max as f64)?;
-    if n.fract() != 0.0 {
+    let Ok(n) = trimmed.parse::<u64>() else {
+        bail!(r#"Invalid env {key}="{raw}": expected integer in [{min}, {max}]."#);
+    };
+    if !(min..=max).contains(&n) {
         bail!(r#"Invalid env {key}="{raw}": expected integer in [{min}, {max}]."#);
     }
-    Ok(n as u64)
+    Ok(n)
 }
 
 fn parse_strict_number(raw: &str, label: &str, min: f64, max: f64) -> Result<f64> {
@@ -261,11 +371,13 @@ fn parse_strict_number(raw: &str, label: &str, min: f64, max: f64) -> Result<f64
 }
 
 fn parse_strict_int(raw: &str, label: &str, min: u64, max: u64) -> Result<u64> {
-    let n = parse_strict_number(raw, label, min as f64, max as f64)?;
-    if n.fract() != 0.0 {
+    let Ok(n) = raw.parse::<u64>() else {
+        bail!(r#"Invalid {label} "{raw}": expected integer in [{min}, {max}]."#);
+    };
+    if !(min..=max).contains(&n) {
         bail!(r#"Invalid {label} "{raw}": expected integer in [{min}, {max}]."#);
     }
-    Ok(n as u64)
+    Ok(n)
 }
 
 fn is_loopback_hostname(hostname: &str) -> bool {
@@ -351,6 +463,28 @@ pub fn normalize_path(path: &Path) -> PathBuf {
     out
 }
 
+/// Normalize a path while resolving symlinks on its longest existing prefix.
+fn resolve_path_for_safety(path: &Path) -> PathBuf {
+    let norm = normalize_path(path);
+    let mut probe = norm.as_path();
+    let mut tail = Vec::new();
+    while !probe.exists() {
+        let Some(name) = probe.file_name() else {
+            return norm;
+        };
+        let Some(parent) = probe.parent() else {
+            return norm;
+        };
+        tail.push(name.to_os_string());
+        probe = parent;
+    }
+    let mut resolved = std::fs::canonicalize(probe).unwrap_or_else(|_| probe.to_path_buf());
+    for part in tail.into_iter().rev() {
+        resolved.push(part);
+    }
+    resolved
+}
+
 fn is_same_or_inside(child: &Path, parent: &Path) -> bool {
     child == parent || child.starts_with(parent)
 }
@@ -361,7 +495,7 @@ fn assert_safe_public_dir(
     data_dir: &Path,
     readme_path: &Path,
 ) -> Result<()> {
-    let norm = normalize_path(public_dir);
+    let norm = resolve_path_for_safety(public_dir);
     if norm.parent().is_none() {
         bail!(r#"Unsafe --public-dir "{public_dir_raw}": cannot be filesystem root."#);
     }
@@ -371,20 +505,21 @@ fn assert_safe_public_dir(
     {
         bail!(r#"Unsafe --public-dir "{public_dir_raw}": cannot point inside .git."#);
     }
-    let cwd = normalize_path(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let cwd =
+        resolve_path_for_safety(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     if is_same_or_inside(&cwd, &norm) {
         bail!(
             r#"Unsafe --public-dir "{public_dir_raw}": cannot be repo root or an ancestor of working directory."#
         );
     }
-    let norm_data = normalize_path(data_dir);
+    let norm_data = resolve_path_for_safety(data_dir);
     if is_same_or_inside(&norm_data, &norm) || is_same_or_inside(&norm, &norm_data) {
         bail!(
             r#"Unsafe --public-dir "{public_dir_raw}": must not overlap dataDir ("{}")."#,
             norm_data.display()
         );
     }
-    let norm_readme = normalize_path(readme_path);
+    let norm_readme = resolve_path_for_safety(readme_path);
     if is_same_or_inside(&norm_readme, &norm) {
         bail!(
             r#"Unsafe --public-dir "{public_dir_raw}": must not contain readmePath ("{}")."#,
@@ -422,7 +557,11 @@ fn parse_strict_flags(argv: &[String]) -> Result<StrictFlags> {
             None => (rest, None),
         };
 
-        if BOOLEAN_FLAGS.contains(name) {
+        let Some(spec) = find_flag_spec(name) else {
+            bail!(r#"Unknown CLI flag "--{name}"."#);
+        };
+
+        if spec.value_name.is_none() {
             let parsed_val = match raw_val {
                 None => true,
                 Some(v) => {
@@ -448,37 +587,32 @@ fn parse_strict_flags(argv: &[String]) -> Result<StrictFlags> {
             continue;
         }
 
-        if VALUE_FLAGS.contains(name) {
-            let owned_val = match raw_val {
-                Some(v) => v.to_string(),
-                None => {
-                    if let Some(next) = argv.get(i + 1) {
-                        if !next.starts_with('-') {
-                            i += 1;
-                            next.clone()
-                        } else {
-                            bail!(r#"Flag "--{name}" requires a non-empty value (--{name}=...)."#);
-                        }
+        let owned_val = match raw_val {
+            Some(v) => v.to_string(),
+            None => {
+                if let Some(next) = argv.get(i + 1) {
+                    if !next.starts_with('-') {
+                        i += 1;
+                        next.clone()
                     } else {
                         bail!(r#"Flag "--{name}" requires a non-empty value (--{name}=...)."#);
                     }
-                }
-            };
-            let trimmed = owned_val.trim().to_string();
-            if trimmed.is_empty() {
-                bail!(r#"Flag "--{name}" requires a non-empty value (--{name}=...)."#);
-            }
-            if let Some(prev) = values.get(name) {
-                if prev != &trimmed {
-                    bail!(r#"Conflicting duplicate CLI flag "--{name}"."#);
+                } else {
+                    bail!(r#"Flag "--{name}" requires a non-empty value (--{name}=...)."#);
                 }
             }
-            values.insert(name.to_string(), trimmed);
-            i += 1;
-            continue;
+        };
+        let trimmed = owned_val.trim().to_string();
+        if trimmed.is_empty() {
+            bail!(r#"Flag "--{name}" requires a non-empty value (--{name}=...)."#);
         }
-
-        bail!(r#"Unknown CLI flag "--{name}"."#);
+        if let Some(prev) = values.get(name) {
+            if prev != &trimmed {
+                bail!(r#"Conflicting duplicate CLI flag "--{name}"."#);
+            }
+        }
+        values.insert(name.to_string(), trimmed);
+        i += 1;
     }
 
     Ok(StrictFlags {
@@ -488,13 +622,11 @@ fn parse_strict_flags(argv: &[String]) -> Result<StrictFlags> {
     })
 }
 
-pub fn load_config(
+fn load_config_from_flags(
     env: &HashMap<String, String>,
-    argv: &[String],
+    flags: &StrictFlags,
     default_probe_fresh_hours: f64,
 ) -> Result<RadarConfig> {
-    let flags = parse_strict_flags(argv)?;
-
     let base_url_raw = flags
         .values
         .get("base-url")
@@ -695,13 +827,7 @@ pub fn load_config(
         public_dir,
         readme_path,
         feed_site_url,
-        history_retention_days: env_int_strict(
-            env,
-            "RADAR_HISTORY_RETENTION_DAYS",
-            30,
-            1,
-            u64::MAX,
-        )?,
+        history_retention_days: env_int_strict(env, "RADAR_HISTORY_RETENTION_DAYS", 30, 1, 3650)?,
         tombstone_retention_days,
         max_events: env_int_strict(env, "RADAR_MAX_EVENTS", 200, 10, u64::MAX)? as usize,
         dry_run: match flags.bools.get("dry-run") {
@@ -711,6 +837,15 @@ pub fn load_config(
         serve_host,
         serve_port,
     })
+}
+
+pub fn load_config(
+    env: &HashMap<String, String>,
+    argv: &[String],
+    default_probe_fresh_hours: f64,
+) -> Result<RadarConfig> {
+    let flags = parse_strict_flags(argv)?;
+    load_config_from_flags(env, &flags, default_probe_fresh_hours)
 }
 
 pub fn parse_cli(argv: &[String], env: &HashMap<String, String>) -> Result<ParsedCli> {
@@ -743,7 +878,7 @@ pub fn parse_cli(argv: &[String], env: &HashMap<String, String>) -> Result<Parse
     };
     Ok(ParsedCli {
         command,
-        config: load_config(env, argv, default_fresh)?,
+        config: load_config_from_flags(env, &flags, default_fresh)?,
     })
 }
 

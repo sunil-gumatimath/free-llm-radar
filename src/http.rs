@@ -11,6 +11,21 @@ pub const MAX_RETRY_AFTER_MS: u64 = 30_000;
 
 static SECONDS_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\d+(?:\.\d+)?$").expect("valid regex"));
+static SHARED_HTTP_CLIENT: LazyLock<std::result::Result<reqwest::Client, String>> =
+    LazyLock::new(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|err| err.to_string())
+    });
+
+/// Return a shared redirect-blocking HTTP client; callers apply per-request timeouts.
+pub fn shared_http_client() -> Result<&'static reqwest::Client> {
+    match &*SHARED_HTTP_CLIENT {
+        Ok(client) => Ok(client),
+        Err(msg) => bail!("Failed to initialize HTTP client: {msg}"),
+    }
+}
 
 pub fn assert_positive_finite_bytes(value: f64, label: &str) -> Result<usize> {
     if !value.is_finite() || value <= 0.0 {

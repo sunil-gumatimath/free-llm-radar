@@ -126,6 +126,7 @@ fn emits_per_profile_json_files_alongside_kilo_json() {
                 ..Default::default()
             },
             supported_efforts: None,
+            ..Default::default()
         },
         json_extraction: ProbeOutcome {
             ok: true,

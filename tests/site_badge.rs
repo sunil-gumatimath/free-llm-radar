@@ -114,6 +114,15 @@ fn renders_filterable_static_html_status_page_with_injection_safe_json() {
     assert!(html.contains(r#"url("fonts/PaperMono-Variable.woff2")"#));
     assert!(html.contains(r#"href="favicon.svg""#));
     assert!(html.contains(r#"src="logo.svg""#));
+    assert!(html.contains(r#"id="stale-banner""#));
+    assert!(html.contains(r#"id="kpi-unique""#));
+    assert!(html.contains(r#"p("vis", probes.vision)"#));
+    assert!(html.contains("m.tags"));
+    assert!(html.contains("m.name"));
+    assert!(html.contains(r#"data-theme="light""#));
+    assert!(html.contains(r#"id="theme-toggle""#));
+    assert!(html.contains("logo-light.svg"));
+    assert!(html.contains("localStorage"));
 }
 
 #[test]

@@ -309,4 +309,22 @@ fn validate_published_outputs_fails_on_empty_v1_and_invalid_profile_json() {
         .unwrap_err()
         .to_string()
         .contains("Failed to read JSON"));
+
+    // Double .json suffix must not match provider name "kilo".
+    let double_dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(double_dir.path().join("v1")).unwrap();
+    fs::write(
+        double_dir.path().join("v1/kilo.json.json"),
+        serde_json::to_string(&provider_out).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        double_dir.path().join("v1/all.json"),
+        serde_json::to_string(&all_out).unwrap(),
+    )
+    .unwrap();
+    assert!(validate_published_outputs(double_dir.path())
+        .unwrap_err()
+        .to_string()
+        .contains("Provider mismatch"));
 }

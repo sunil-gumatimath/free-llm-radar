@@ -480,6 +480,10 @@ pub struct ReasoningProbeOutcome {
     pub base: ProbeOutcome,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub supported_efforts: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub effort_rate_limited: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub effort_not_found: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -513,6 +517,8 @@ pub struct ProbeSample {
     pub math_ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vision_ok: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub finance_probes_skipped_429: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
   "date": "2027-01-01",
-  "capturedAt": "2027-01-01T06:01:20.480Z",
+  "capturedAt": "2027-01-01T15:56:18.789Z",
   "provider": "kilo",
   "source": "https://api.kilo.ai/api/gateway/models",
-  "catalogCount": 482,
+  "catalogCount": 484,
   "freeIds": [
     "kilo-auto/free",
     "liquid/lfm-3-1.7b:free",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3.5-super-vl:free",
     "openrouter/free",
@@ -26,9 +27,22 @@
     "inclusionai/ling-3.0-flash-fin:free",
     "inclusionai/ling-3.0-flash:free",
     "inclusionai/ling-3.1-flash",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "scaledown/toolcall-fast:free",
     "thinkingmachines/inkling-2-small:free"
   ],
-  "events": []
+  "events": [
+    {
+      "id": "kilo:reinstated:nvidia/nemotron-3-ultra-550b-a55b:free:2027-01-01T15:56:18.789Z",
+      "kind": "reinstated",
+      "provider": "kilo",
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "detectedAt": "2027-01-01T15:56:18.789Z",
+      "summary": "Reinstated to free tier: nvidia/nemotron-3-ultra-550b-a55b:free (previously removed_from_catalog on 2026-12-28)",
+      "details": {
+        "previousReason": "removed_from_catalog",
+        "previousDetectedAt": "2026-12-28T15:57:50.153Z"
+      }
+    }
+  ]
 }

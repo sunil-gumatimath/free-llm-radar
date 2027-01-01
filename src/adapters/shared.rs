@@ -10,7 +10,7 @@ use crate::adapters::ProviderName;
 use crate::config::{sanitize_error_message, strip_url_sensitive_parts};
 use crate::http::{
     assert_positive_finite_bytes, is_redirect_status, read_response_text_limited,
-    MAX_CATALOG_BYTES, MAX_ERROR_BODY_BYTES,
+    shared_http_client, MAX_CATALOG_BYTES, MAX_ERROR_BODY_BYTES,
 };
 use crate::types::{AdvertisedCapabilities, FreeSource, NormalizedCatalog, NormalizedCatalogEntry};
 
@@ -366,6 +366,11 @@ pub fn merge_duplicate_entries(
     );
     out.invalid_is_free = if invalid_is_free { Some(true) } else { None };
     out.advertised.tools = existing.advertised.tools && candidate.advertised.tools;
+    if !out.advertised.tools {
+        out.advertised
+            .supported_parameters
+            .retain(|p| p != "tools" && p != "tool_choice" && p != "functions");
+    }
     out.advertised.vision = existing.advertised.vision || candidate.advertised.vision;
     out.advertised.reasoning = Some(
         existing.advertised.reasoning.unwrap_or(false)
@@ -517,13 +522,13 @@ pub async fn fetch_catalog_json(options: FetchCatalogOptions<'_>) -> Result<Valu
     };
     let safe_url = strip_url_sensitive_parts(options.url);
 
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_millis(options.timeout_ms))
-        .build()?;
+    let client = shared_http_client()?;
 
     let send = |use_x_api_key: bool| {
-        let mut req = client.get(options.url).header("Accept", "application/json");
+        let mut req = client
+            .get(options.url)
+            .timeout(Duration::from_millis(options.timeout_ms))
+            .header("Accept", "application/json");
         if !api_key.is_empty() {
             if use_x_api_key {
                 req = req.header("x-api-key", api_key);

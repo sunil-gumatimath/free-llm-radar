@@ -262,3 +262,30 @@ fn truncates_sanitized_error_messages() {
     assert_eq!(msg.chars().count(), 41);
     assert!(msg.ends_with('…'));
 }
+
+#[test]
+fn bounds_history_retention_days_and_parses_u64_env_strictly() {
+    for bad in ["0", "3651", "106751991168", "9999999999999999999.5"] {
+        let err = load_config(&env(&[("RADAR_HISTORY_RETENTION_DAYS", bad)]), &[], 0.0)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("Invalid env RADAR_HISTORY_RETENTION_DAYS"),
+            "bad={bad} err={err}"
+        );
+    }
+    let err = load_config(
+        &env(&[("RADAR_FETCH_TIMEOUT_MS", "9999999999999999999.5")]),
+        &[],
+        0.0,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("expected integer"), "{err}");
+    assert_eq!(
+        load_config(&env(&[("RADAR_HISTORY_RETENTION_DAYS", "30")]), &[], 0.0)
+            .unwrap()
+            .history_retention_days,
+        30
+    );
+}

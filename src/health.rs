@@ -31,6 +31,9 @@ pub fn percentile(values: &[f64], pct: f64) -> Option<u64> {
 }
 
 fn snapshot_has_status(snapshot: &ModelProbeSnapshot, status: u16) -> bool {
+    if status == 429 && snapshot.reasoning_disableable.effort_rate_limited == Some(true) {
+        return true;
+    }
     let outcomes = [
         Some(&snapshot.chat_text),
         Some(&snapshot.tool_call),
@@ -54,6 +57,25 @@ pub fn build_probe_sample(tool_only: bool, snapshot: &ModelProbeSnapshot) -> Pro
     let sample_ok = primary.ok;
     let rate_limited = snapshot_has_status(snapshot, 429);
     let not_found = primary.status == Some(404) || snapshot.chat_text.status == Some(404);
+    let finance_probes = [
+        &snapshot.reasoning_disableable.base,
+        &snapshot.json_extraction,
+        &snapshot.finance_math,
+    ];
+    let any_finance_failed = finance_probes.iter().any(|o| !o.ok);
+    let all_failed_finance_skipped = finance_probes
+        .iter()
+        .filter(|o| !o.ok)
+        .all(|o| o.skipped == Some(true));
+    let finance_probes_skipped_429 = if rate_limited
+        && snapshot.chat_text.ok
+        && any_finance_failed
+        && all_failed_finance_skipped
+    {
+        Some(true)
+    } else {
+        None
+    };
 
     ProbeSample {
         at: snapshot.last_probed_at.clone(),
@@ -68,6 +90,7 @@ pub fn build_probe_sample(tool_only: bool, snapshot: &ModelProbeSnapshot) -> Pro
         json_ok: snapshot.json_extraction.ok,
         math_ok: snapshot.finance_math.ok,
         vision_ok: snapshot.vision.as_ref().map(|v| v.ok),
+        finance_probes_skipped_429,
     }
 }
 

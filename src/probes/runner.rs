@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use anyhow::bail;
 use indexmap::IndexMap;
 
 use crate::cost_gate::{assert_free_for_probe, can_probe_model_kind, CostGateError};
@@ -66,6 +67,8 @@ fn skipped_reasoning_outcome(reason: &str) -> ReasoningProbeOutcome {
     ReasoningProbeOutcome {
         base: skipped_outcome(reason),
         supported_efforts: None,
+        effort_rate_limited: None,
+        effort_not_found: None,
     }
 }
 
@@ -298,6 +301,7 @@ async fn probe_single_model(
         };
     }
 
+    let mut model_not_found = false;
     let reasoning_disableable = if model_rate_limited {
         skipped_reasoning_outcome("short-circuited after model HTTP 429")
     } else if let Some(stopped) = stop_reason() {
@@ -313,11 +317,37 @@ async fn probe_single_model(
         if note_outcome(&out.base, &mut incomplete) {
             model_rate_limited = true;
         }
+        if out.effort_rate_limited == Some(true)
+            && out.base.rate_limit_scope != Some(RateLimitScope::Account)
+        {
+            let mut b = budget.lock().unwrap();
+            b.model_429_ids.insert(model.id.clone());
+            if b.model_429_ids.len() >= MODEL_429_ESCALATION_THRESHOLD {
+                b.aborted = true;
+                b.abort_reason = Some(format!(
+                    "provider sweep aborted after HTTP 429 across {} models",
+                    b.model_429_ids.len()
+                ));
+                incomplete = true;
+            }
+            model_rate_limited = true;
+        }
+        if out.effort_not_found == Some(true) {
+            model_not_found = true;
+        }
         out
     };
 
-    let json_extraction = if model_rate_limited {
-        skipped_outcome("short-circuited after model HTTP 429")
+    let secondary_skip_reason = if model_rate_limited {
+        Some("short-circuited after model HTTP 429")
+    } else if model_not_found {
+        Some("short-circuited after reasoning_effort HTTP 404")
+    } else {
+        None
+    };
+
+    let json_extraction = if let Some(reason) = secondary_skip_reason {
+        skipped_outcome(reason)
     } else if let Some(stopped) = stop_reason() {
         incomplete = true;
         skipped_outcome(&stopped)
@@ -331,6 +361,8 @@ async fn probe_single_model(
 
     let finance_math = if model_rate_limited {
         skipped_outcome("short-circuited after model HTTP 429")
+    } else if model_not_found {
+        skipped_outcome("short-circuited after reasoning_effort HTTP 404")
     } else if let Some(stopped) = stop_reason() {
         incomplete = true;
         skipped_outcome(&stopped)
@@ -346,6 +378,10 @@ async fn probe_single_model(
         None
     } else if model_rate_limited {
         Some(skipped_outcome("short-circuited after model HTTP 429"))
+    } else if model_not_found {
+        Some(skipped_outcome(
+            "short-circuited after reasoning_effort HTTP 404",
+        ))
     } else if let Some(stopped) = stop_reason() {
         incomplete = true;
         Some(skipped_outcome(&stopped))
@@ -370,17 +406,16 @@ async fn probe_single_model(
     }
 }
 
-pub async fn run_live_probes(
-    options: RunProbesOptions<'_>,
-) -> Result<ProbeRunResult, CostGateError> {
+pub async fn run_live_probes(options: RunProbesOptions<'_>) -> anyhow::Result<ProbeRunResult> {
     let safe_max_requests =
         resolve_finite_non_neg_usize(options.max_requests, DEFAULT_MAX_PROBE_REQUESTS);
     let safe_max_duration_ms =
         resolve_finite_non_neg_u64(options.max_duration_ms, DEFAULT_MAX_PROBE_DURATION_MS);
 
+    let deadline = Instant::now() + Duration::from_millis(safe_max_duration_ms);
     let budget = Arc::new(Mutex::new(ProbeBudget {
         remaining: safe_max_requests,
-        deadline: Instant::now() + Duration::from_millis(safe_max_duration_ms),
+        deadline,
         aborted: false,
         abort_reason: None,
         model_429_ids: HashSet::new(),
@@ -491,15 +526,17 @@ pub async fn run_live_probes(
                     let guard_blocked = Arc::new(AtomicBool::new(false));
                     let guard_budget = Arc::clone(&budget);
                     let guard_flag = Arc::clone(&guard_blocked);
-                    let guarded_client = base_client.with_attempt_guard(Arc::new(move || {
-                        let mut b = guard_budget.lock().unwrap();
-                        if let Some(reason) = b.stop_reason() {
-                            guard_flag.store(true, Ordering::Relaxed);
-                            return Some(reason);
-                        }
-                        b.remaining -= 1;
-                        None
-                    }));
+                    let guarded_client = base_client
+                        .with_attempt_guard(Arc::new(move || {
+                            let mut b = guard_budget.lock().unwrap();
+                            if let Some(reason) = b.stop_reason() {
+                                guard_flag.store(true, Ordering::Relaxed);
+                                return Some(reason);
+                            }
+                            b.remaining -= 1;
+                            None
+                        }))
+                        .with_deadline(deadline);
 
                     let result = probe_single_model(
                         &guarded_client,
@@ -527,8 +564,9 @@ pub async fn run_live_probes(
         }
 
         for h in handles {
-            if let Ok(res) = h.await {
-                res?;
+            match h.await {
+                Ok(res) => res?,
+                Err(join_err) => bail!("Probe worker task failed: {join_err}"),
             }
         }
     }

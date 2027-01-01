@@ -3,12 +3,10 @@ use std::collections::BTreeMap;
 use serde_json::{json, Value};
 
 use crate::config::sanitize_error_message;
-use crate::probes::client::{ChatCompletionMessage, ChatCompletionRequest, ProbeClient};
+use crate::probes::client::{
+    is_account_abort_status, ChatCompletionMessage, ChatCompletionRequest, ProbeClient,
+};
 use crate::types::ProbeOutcome;
-
-fn is_account_abort_status(status: u16) -> bool {
-    matches!(status, 401 | 402 | 429)
-}
 
 fn weather_tool() -> Value {
     json!({
@@ -190,7 +188,7 @@ pub async fn probe_tool_call(
             retry_after_ms: second.retry_after_ms,
             rate_limit_scope: second.rate_limit_scope,
             aborted_by_guard: second.aborted_by_guard,
-            latency_ms: Some(first.latency_ms),
+            latency_ms: Some(first.latency_ms.saturating_add(second.latency_ms)),
             error: Some(
                 second.error.unwrap_or_else(|| {
                     format!("Tool round-trip aborted (HTTP {}).", second.status)
@@ -219,7 +217,7 @@ pub async fn probe_tool_call(
             retry_after_ms: second.retry_after_ms,
             rate_limit_scope: second.rate_limit_scope,
             aborted_by_guard: second.aborted_by_guard,
-            latency_ms: Some(first.latency_ms),
+            latency_ms: Some(first.latency_ms.saturating_add(second.latency_ms)),
             error: Some(error),
             details: Some(details),
             ..Default::default()

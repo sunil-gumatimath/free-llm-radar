@@ -158,6 +158,12 @@ fn qualifies_for_profile(
         return true;
     }
     let prev = &samples[samples.len() - 2];
+    if profile == ProfileName::FinanceJson
+        && (latest.finance_probes_skipped_429 == Some(true)
+            || prev.finance_probes_skipped_429 == Some(true))
+    {
+        return true;
+    }
     let failed_last_two =
         !sample_passes_profile(latest, profile) && !sample_passes_profile(prev, profile);
     !failed_last_two

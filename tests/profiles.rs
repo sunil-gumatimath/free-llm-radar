@@ -70,6 +70,7 @@ fn make_probed_model(id: &str, opts: ModelOpts<'_>) -> ActiveModelState {
                 ..Default::default()
             },
             supported_efforts: None,
+            ..Default::default()
         },
         json_extraction: ProbeOutcome {
             ok: opts.json_ok,
@@ -476,4 +477,84 @@ fn expires_stale_probes_fails_closed_on_invalid_now_and_routes_train_on_prompts(
     assert!(future_profiles.coding_agent.is_empty());
     assert!(future_profiles.finance_json.is_empty());
     assert!(future_profiles.fast_chat.is_empty());
+}
+
+#[test]
+fn transient_429_skipping_finance_probes_does_not_demote_finance_json() {
+    let empty_revoked = IndexMap::new();
+    let t1 = make_probed_model(
+        "vendor/model:free",
+        ModelOpts {
+            at: "2026-12-17T00:00:00.000Z",
+            ..Default::default()
+        },
+    );
+    let mut m1 = IndexMap::new();
+    m1.insert(t1.id.clone(), t1.clone());
+    let initial = compute_profiles(
+        &m1,
+        &empty_revoked,
+        None,
+        &ComputeProfilesOptions {
+            now_iso: Some("2026-12-17T12:00:00.000Z".to_string()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(initial.finance_json, vec!["vendor/model:free"]);
+
+    let make_429_skipped = |prev: &ActiveModelState, at: &str| {
+        let skipped = ProbeOutcome {
+            ok: false,
+            skipped: Some(true),
+            skip_reason: Some("short-circuited after model HTTP 429".to_string()),
+            ..Default::default()
+        };
+        let snap = ModelProbeSnapshot {
+            last_probed_at: at.to_string(),
+            chat_text: ProbeOutcome {
+                ok: true,
+                status: Some(200),
+                latency_ms: Some(300),
+                ..Default::default()
+            },
+            tool_call: ProbeOutcome {
+                ok: false,
+                status: Some(429),
+                latency_ms: Some(200),
+                ..Default::default()
+            },
+            reasoning_disableable: ReasoningProbeOutcome {
+                base: skipped.clone(),
+                supported_efforts: None,
+                ..Default::default()
+            },
+            json_extraction: skipped.clone(),
+            finance_math: skipped,
+            vision: None,
+        };
+        let mut next = prev.clone();
+        next.health = Some(record_probe_sample(
+            false,
+            prev.health.as_ref(),
+            &snap,
+            Some(at),
+        ));
+        next.probes = Some(snap);
+        next
+    };
+
+    let t2 = make_429_skipped(&t1, "2026-12-18T00:00:00.000Z");
+    let t3 = make_429_skipped(&t2, "2026-12-19T00:00:00.000Z");
+    let mut m3 = IndexMap::new();
+    m3.insert(t3.id.clone(), t3);
+    let after_two_429_skips = compute_profiles(
+        &m3,
+        &empty_revoked,
+        Some(&initial),
+        &ComputeProfilesOptions {
+            now_iso: Some("2026-12-19T12:00:00.000Z".to_string()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(after_two_429_skips.finance_json, vec!["vendor/model:free"]);
 }

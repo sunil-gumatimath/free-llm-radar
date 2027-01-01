@@ -32,6 +32,7 @@ fn make_snapshot(
                 ..Default::default()
             },
             supported_efforts: None,
+            ..Default::default()
         },
         json_extraction: ProbeOutcome {
             ok: true,

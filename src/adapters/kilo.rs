@@ -9,7 +9,7 @@ use crate::adapters::shared::{
     FreeResolution,
 };
 use crate::adapters::{AdapterFetchOptions, ProviderAdapter, ProviderName};
-use crate::types::{FreeSource, NormalizedCatalog, NormalizedCatalogEntry};
+use crate::types::{FreeSource, NormalizedCatalog};
 
 pub const KILO_DEFAULT_BASE_URL: &str = "https://api.kilo.ai/api/gateway";
 
@@ -61,13 +61,6 @@ pub fn resolve_kilo_free_status(raw: &serde_json::Map<String, Value>) -> FreeRes
         has_positive_token_pricing: pricing.has_positive_token_pricing,
         invalid_is_free: false,
     }
-}
-
-pub fn normalize_kilo_model(raw: &Value) -> Option<NormalizedCatalogEntry> {
-    let arr = Value::Array(vec![raw.clone()]);
-    normalize_kilo_catalog(&arr, "inline")
-        .ok()
-        .and_then(|c| c.entries.into_iter().next())
 }
 
 pub fn normalize_kilo_catalog(json: &Value, source: &str) -> Result<NormalizedCatalog> {

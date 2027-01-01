@@ -13,14 +13,22 @@ use serde_json::Value;
 use crate::config::sanitize_error_message;
 use crate::http::{
     assert_positive_finite_bytes, is_redirect_status, parse_retry_after_ms, read_bytes_limited,
-    read_response_text_limited, MAX_ERROR_BODY_BYTES, MAX_PROBE_RESPONSE_BYTES,
+    read_response_text_limited, shared_http_client, MAX_ERROR_BODY_BYTES, MAX_PROBE_RESPONSE_BYTES,
 };
 use crate::types::RateLimitScope;
 
 const MAX_TEXT_CHARS: usize = 16 * 1024;
 const MAX_TOOL_CALLS: usize = 16;
-const MAX_TOOL_ARGS_CHARS: usize = 16 * 1024;
+const MAX_TOOL_ARGS_BYTES: usize = 16 * 1024;
 const DEFAULT_MAX_RETRY_AFTER_WAIT_MS: u64 = 5_000;
+
+pub fn is_stop_status(status: u16) -> bool {
+    matches!(status, 401 | 402 | 404 | 429)
+}
+
+pub fn is_account_abort_status(status: u16) -> bool {
+    matches!(status, 401 | 402 | 429)
+}
 
 static ACCOUNT_429_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -116,17 +124,12 @@ pub trait ProbeTransport: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<TransportResponse>> + Send + 'a>>;
 }
 
-pub struct ReqwestProbeTransport {
-    client: reqwest::Client,
-}
+pub struct ReqwestProbeTransport;
 
 impl ReqwestProbeTransport {
-    pub fn new(timeout_ms: u64) -> Result<Self> {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_millis(timeout_ms))
-            .build()?;
-        Ok(Self { client })
+    pub fn new() -> Result<Self> {
+        let _ = shared_http_client()?;
+        Ok(Self)
     }
 }
 
@@ -136,8 +139,8 @@ impl ProbeTransport for ReqwestProbeTransport {
         req: TransportRequest,
     ) -> Pin<Box<dyn Future<Output = Result<TransportResponse>> + Send + 'a>> {
         Box::pin(async move {
-            let mut builder = self
-                .client
+            let client = shared_http_client()?;
+            let mut builder = client
                 .post(&req.url)
                 .timeout(Duration::from_millis(req.timeout_ms))
                 .body(req.body);
@@ -163,6 +166,7 @@ pub struct ProbeClient {
     use_bearer: Arc<AtomicBool>,
     transport: Arc<dyn ProbeTransport>,
     guard: Option<AttemptGuard>,
+    deadline: Option<Instant>,
 }
 
 pub struct ProbeClientOptions {
@@ -259,7 +263,7 @@ fn extract_tool_calls(raw: Option<&Value>) -> Vec<ChatToolCall> {
         let Some(arguments) = func.get("arguments").and_then(|v| v.as_str()) else {
             continue;
         };
-        if arguments.len() > MAX_TOOL_ARGS_CHARS {
+        if arguments.len() > MAX_TOOL_ARGS_BYTES {
             continue;
         }
         let id = obj
@@ -296,7 +300,7 @@ impl ProbeClient {
             .unwrap_or(DEFAULT_MAX_RETRY_AFTER_WAIT_MS);
         let transport: Arc<dyn ProbeTransport> = match options.transport {
             Some(t) => t,
-            None => Arc::new(ReqwestProbeTransport::new(options.timeout_ms)?),
+            None => Arc::new(ReqwestProbeTransport::new()?),
         };
         Ok(Self {
             base_url,
@@ -308,6 +312,7 @@ impl ProbeClient {
             use_bearer: Arc::new(AtomicBool::new(!options.prefer_x_api_key)),
             transport,
             guard: None,
+            deadline: None,
         })
     }
 
@@ -317,16 +322,24 @@ impl ProbeClient {
         cloned
     }
 
+    pub fn with_deadline(&self, deadline: Instant) -> Self {
+        let mut cloned = self.clone();
+        cloned.deadline = Some(deadline);
+        cloned
+    }
+
     async fn send_once(&self, body: &str, use_bearer: bool) -> Result<TransportResponse> {
         let mut headers = HashMap::new();
         headers.insert("Content-Type".to_string(), "application/json".to_string());
-        if use_bearer {
-            headers.insert(
-                "Authorization".to_string(),
-                format!("Bearer {}", self.api_key),
-            );
-        } else {
-            headers.insert("x-api-key".to_string(), self.api_key.clone());
+        if !self.api_key.is_empty() {
+            if use_bearer {
+                headers.insert(
+                    "Authorization".to_string(),
+                    format!("Bearer {}", self.api_key),
+                );
+            } else {
+                headers.insert("x-api-key".to_string(), self.api_key.clone());
+            }
         }
         self.transport
             .post(TransportRequest {
@@ -477,7 +490,11 @@ impl ProbeClient {
                     && !retried_rate_limit
                 {
                     if let Some(wait_ms) = retry_after_ms {
-                        if wait_ms <= self.max_retry_after_wait_ms {
+                        let within_deadline = self
+                            .deadline
+                            .map(|d| Instant::now() + Duration::from_millis(wait_ms) < d)
+                            .unwrap_or(true);
+                        if wait_ms <= self.max_retry_after_wait_ms && within_deadline {
                             retried_rate_limit = true;
                             pending_rate_limit = Some(Some(wait_ms));
                             if wait_ms > 0 {

@@ -33,6 +33,7 @@ services:
       dockerfile: Dockerfile
     image: free-llm-radar:latest
     profiles: ["cli"]
+    user: "${RADAR_UID:-10001}:${RADAR_GID:-10001}"
     env_file:
       - path: .env
         required: false

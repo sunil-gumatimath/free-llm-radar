@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T06:01:20.480Z",
-  "oldestProviderAt": "2027-01-01T06:01:20.480Z",
+  "generatedAt": "2027-01-01T15:56:18.789Z",
+  "oldestProviderAt": "2027-01-01T15:56:18.789Z",
   "staleProviders": [],
   "summary": {
     "providerCount": 2,
-    "activeFreeCount": 29,
+    "activeFreeCount": 30,
     "uniqueFreeCount": 19,
-    "revokedCount": 8,
+    "revokedCount": 7,
     "probeVerifiedCount": 0
   },
   "providers": {
     "kilo": {
       "schemaVersion": 1,
       "provider": "kilo",
-      "generatedAt": "2027-01-01T06:01:20.480Z",
+      "generatedAt": "2027-01-01T15:56:18.789Z",
       "source": "https://api.kilo.ai/api/gateway/models",
-      "catalogCount": 482,
+      "catalogCount": 484,
       "models": [
         {
           "id": "~recursive/flint-latest:free",
@@ -62,7 +62,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -107,7 +107,6 @@
             "tokenizer": "Other",
             "mayTrainOnYourPrompts": true,
             "autoRoutingModels": [
-              "nvidia/nemotron-3.5-super-vl:free",
               "reflection/beam-contributor",
               "upstage/solar-mini-4-5-free"
             ],
@@ -122,7 +121,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -192,7 +191,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -252,7 +251,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -266,6 +265,63 @@
             "reasoning",
             "tools",
             "vision"
+          ]
+        },
+        {
+          "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+          "name": "NVIDIA: Nemotron 3 Ultra (free)",
+          "status": "active",
+          "kind": "chat",
+          "free": true,
+          "freeSource": "isFree",
+          "privacyTier": "logged-upstream",
+          "toolOnly": false,
+          "contextLength": 1000000,
+          "maxOutput": 65536,
+          "advertised": {
+            "tools": true,
+            "vision": false,
+            "reasoning": true,
+            "reasoningEffort": true,
+            "structuredOutputs": false,
+            "responseFormat": false,
+            "inputModalities": [
+              "text"
+            ],
+            "outputModalities": [
+              "text"
+            ],
+            "tokenizer": "Other",
+            "mayTrainOnYourPrompts": true,
+            "supportedParameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "reasoning_effort",
+              "seed",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ]
+          },
+          "probes": null,
+          "health": {
+            "firstSeenAt": "2027-01-01T15:56:18.789Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
+            "lastProbedAt": null,
+            "successRate7d": null,
+            "rateLimitHits7d": null,
+            "latencyP50Ms": null,
+            "latencyP95Ms": null,
+            "consecutiveFailures": 0,
+            "lastOkAt": null
+          },
+          "tags": [
+            "logged-upstream",
+            "reasoning",
+            "tools"
           ]
         },
         {
@@ -309,7 +365,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -370,7 +426,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -442,7 +498,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -516,7 +572,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-22T13:44:42.853Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -579,7 +635,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -639,7 +695,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -698,7 +754,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-21T14:41:00.856Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -750,7 +806,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -806,7 +862,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -860,7 +916,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T12:54:40.458Z",
-            "lastSeenAt": "2027-01-01T06:01:20.480Z",
+            "lastSeenAt": "2027-01-01T15:56:18.789Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -877,14 +933,6 @@
         }
       ],
       "revoked": [
-        {
-          "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
-          "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
-          "reason": "removed_from_catalog",
-          "detectedAt": "2026-12-28T15:57:50.153Z",
-          "looksFreeBySuffix": true,
-          "note": "Removed from free catalog; paid counterpart nvidia/nemotron-3-ultra-550b-a55b is present."
-        },
         {
           "id": "scaledown/toolcall-fast:free",
           "qualifiedId": "kilo/scaledown/toolcall-fast:free",
@@ -943,9 +991,9 @@
     "openrouter": {
       "schemaVersion": 1,
       "provider": "openrouter",
-      "generatedAt": "2027-01-01T06:01:20.548Z",
+      "generatedAt": "2027-01-01T15:56:19.190Z",
       "source": "https://openrouter.ai/api/v1/models",
-      "catalogCount": 489,
+      "catalogCount": 490,
       "models": [
         {
           "id": "~recursive/flint-latest:free",
@@ -990,7 +1038,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1055,7 +1103,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1114,7 +1162,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1173,7 +1221,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1241,7 +1289,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1299,7 +1347,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1355,7 +1403,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1409,7 +1457,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1468,7 +1516,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1538,7 +1586,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1610,7 +1658,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-22T13:44:42.956Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1671,7 +1719,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1729,7 +1777,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1780,7 +1828,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1844,7 +1892,7 @@
           "probes": null,
           "health": {
             "firstSeenAt": "2026-12-19T13:09:58.242Z",
-            "lastSeenAt": "2027-01-01T06:01:20.548Z",
+            "lastSeenAt": "2027-01-01T15:56:19.190Z",
             "lastProbedAt": null,
             "successRate7d": null,
             "rateLimitHits7d": null,
@@ -1923,7 +1971,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -1970,7 +2018,6 @@
         "tokenizer": "Other",
         "mayTrainOnYourPrompts": true,
         "autoRoutingModels": [
-          "nvidia/nemotron-3.5-super-vl:free",
           "reflection/beam-contributor",
           "upstage/solar-mini-4-5-free"
         ],
@@ -1985,7 +2032,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2057,7 +2104,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2119,7 +2166,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2133,6 +2180,65 @@
         "reasoning",
         "tools",
         "vision"
+      ],
+      "provider": "kilo",
+      "profiles": []
+    },
+    {
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "name": "NVIDIA: Nemotron 3 Ultra (free)",
+      "status": "active",
+      "kind": "chat",
+      "free": true,
+      "freeSource": "isFree",
+      "privacyTier": "logged-upstream",
+      "toolOnly": false,
+      "contextLength": 1000000,
+      "maxOutput": 65536,
+      "advertised": {
+        "tools": true,
+        "vision": false,
+        "reasoning": true,
+        "reasoningEffort": true,
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "inputModalities": [
+          "text"
+        ],
+        "outputModalities": [
+          "text"
+        ],
+        "tokenizer": "Other",
+        "mayTrainOnYourPrompts": true,
+        "supportedParameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "reasoning_effort",
+          "seed",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ]
+      },
+      "probes": null,
+      "health": {
+        "firstSeenAt": "2027-01-01T15:56:18.789Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
+        "lastProbedAt": null,
+        "successRate7d": null,
+        "rateLimitHits7d": null,
+        "latencyP50Ms": null,
+        "latencyP95Ms": null,
+        "consecutiveFailures": 0,
+        "lastOkAt": null
+      },
+      "tags": [
+        "logged-upstream",
+        "reasoning",
+        "tools"
       ],
       "provider": "kilo",
       "profiles": []
@@ -2178,7 +2284,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2241,7 +2347,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2315,7 +2421,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2391,7 +2497,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.853Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2456,7 +2562,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2518,7 +2624,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2579,7 +2685,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-21T14:41:00.856Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2633,7 +2739,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2691,7 +2797,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2747,7 +2853,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T12:54:40.458Z",
-        "lastSeenAt": "2027-01-01T06:01:20.480Z",
+        "lastSeenAt": "2027-01-01T15:56:18.789Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2807,7 +2913,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2874,7 +2980,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2935,7 +3041,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -2996,7 +3102,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3066,7 +3172,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3126,7 +3232,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3184,7 +3290,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3240,7 +3346,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3301,7 +3407,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3373,7 +3479,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3447,7 +3553,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-22T13:44:42.956Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3510,7 +3616,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3570,7 +3676,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3623,7 +3729,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3689,7 +3795,7 @@
       "probes": null,
       "health": {
         "firstSeenAt": "2026-12-19T13:09:58.242Z",
-        "lastSeenAt": "2027-01-01T06:01:20.548Z",
+        "lastSeenAt": "2027-01-01T15:56:19.190Z",
         "lastProbedAt": null,
         "successRate7d": null,
         "rateLimitHits7d": null,
@@ -3709,15 +3815,6 @@
     }
   ],
   "revoked": [
-    {
-      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
-      "reason": "removed_from_catalog",
-      "detectedAt": "2026-12-28T15:57:50.153Z",
-      "looksFreeBySuffix": true,
-      "note": "Removed from free catalog; paid counterpart nvidia/nemotron-3-ultra-550b-a55b is present.",
-      "provider": "kilo"
-    },
     {
       "id": "scaledown/toolcall-fast:free",
       "qualifiedId": "openrouter/scaledown/toolcall-fast:free",
@@ -3783,6 +3880,19 @@
     }
   ],
   "events": [
+    {
+      "id": "kilo:reinstated:nvidia/nemotron-3-ultra-550b-a55b:free:2027-01-01T15:56:18.789Z",
+      "kind": "reinstated",
+      "provider": "kilo",
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "qualifiedId": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "detectedAt": "2027-01-01T15:56:18.789Z",
+      "summary": "Reinstated to free tier: nvidia/nemotron-3-ultra-550b-a55b:free (previously removed_from_catalog on 2026-12-28)",
+      "details": {
+        "previousDetectedAt": "2026-12-28T15:57:50.153Z",
+        "previousReason": "removed_from_catalog"
+      }
+    },
     {
       "id": "kilo:removed:nvidia/nemotron-3-ultra-550b-a55b:free:2026-12-28T15:57:50.153Z",
       "kind": "removed",

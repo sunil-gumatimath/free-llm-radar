@@ -4,8 +4,16 @@
 		<title>free-llm-radar — Free LLM Catalog Changelog</title>
 		<link>https://sunil-gumatimath.github.io/free-llm-radar</link>
 		<description>Automated discovery changelog for free LLM models, revocations, capability drift, and privacy changes.</description>
-		<lastBuildDate>Fri, 01 Jan 2027 06:01:20 GMT</lastBuildDate>
+		<lastBuildDate>Fri, 01 Jan 2027 15:56:19 GMT</lastBuildDate>
 		<atom:link href="https://sunil-gumatimath.github.io/free-llm-radar/feed.xml" rel="self" type="application/rss+xml" />
+		<item>
+			<title>[REINSTATED] kilo/nvidia/nemotron-3-ultra-550b-a55b:free</title>
+			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>
+			<guid isPermaLink="false">kilo:reinstated:nvidia/nemotron-3-ultra-550b-a55b:free:2027-01-01T15:56:18.789Z</guid>
+			<pubDate>Fri, 01 Jan 2027 15:56:18 GMT</pubDate>
+			<category>reinstated</category>
+			<description>Reinstated to free tier: nvidia/nemotron-3-ultra-550b-a55b:free (previously removed_from_catalog on 2026-12-28)</description>
+		</item>
 		<item>
 			<title>[REMOVED] kilo/nvidia/nemotron-3-ultra-550b-a55b:free</title>
 			<link>https://sunil-gumatimath.github.io/free-llm-radar/v1/kilo.json</link>

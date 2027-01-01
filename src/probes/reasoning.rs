@@ -1,17 +1,12 @@
 use serde_json::{json, Value};
 
-use crate::probes::client::{ChatCompletionMessage, ChatCompletionRequest, ProbeClient};
-use crate::types::{ProbeOutcome, ReasoningProbeOutcome};
+use crate::probes::client::{
+    is_account_abort_status, is_stop_status, ChatCompletionMessage, ChatCompletionRequest,
+    ProbeClient,
+};
+use crate::types::{ProbeOutcome, RateLimitScope, ReasoningProbeOutcome};
 
 const EFFORT_CANDIDATES: [&str; 3] = ["no_think", "low", "high"];
-
-fn is_stop_status(status: u16) -> bool {
-    matches!(status, 401 | 402 | 404 | 429)
-}
-
-fn is_account_abort_status(status: u16) -> bool {
-    matches!(status, 401 | 402 | 429)
-}
 
 pub async fn probe_reasoning(
     client: &ProbeClient,
@@ -68,6 +63,8 @@ pub async fn probe_reasoning(
             ..Default::default()
         },
         supported_efforts: None,
+        effort_rate_limited: None,
+        effort_not_found: None,
     };
 
     if check_efforts
@@ -76,6 +73,8 @@ pub async fn probe_reasoning(
         && !is_stop_status(disabled.status)
     {
         let mut supported_efforts = Vec::new();
+        let mut effort_rate_limited = None;
+        let mut effort_not_found = None;
         for effort in EFFORT_CANDIDATES {
             let res = client
                 .chat(&ChatCompletionRequest {
@@ -104,6 +103,12 @@ pub async fn probe_reasoning(
             if res.rate_limit_scope.is_some() {
                 rate_limit_scope = res.rate_limit_scope;
             }
+            if res.status == 429 && res.rate_limit_scope != Some(RateLimitScope::Account) {
+                effort_rate_limited = Some(true);
+            }
+            if res.status == 404 {
+                effort_not_found = Some(true);
+            }
             if res.aborted_by_guard == Some(true) {
                 aborted_by_guard = Some(true);
                 if res.abort_status.is_some() {
@@ -124,6 +129,8 @@ pub async fn probe_reasoning(
             }
         }
         outcome.supported_efforts = Some(supported_efforts);
+        outcome.effort_rate_limited = effort_rate_limited;
+        outcome.effort_not_found = effort_not_found;
         outcome.base.abort_status = abort_status;
         outcome.base.aborted_by_guard = aborted_by_guard;
         outcome.base.retry_after_ms = retry_after_ms;

@@ -416,5 +416,58 @@ async fn serve_dashboard_serves_index_json_healthz_and_blocks_traversal_and_dotf
         .unwrap();
     assert_eq!(r_dot.status().as_u16(), 403);
 
+    // /healthz with query string returns 200.
+    let r_health_q = client
+        .get(format!("http://127.0.0.1:{port}/healthz?check=1"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r_health_q.status().as_u16(), 200);
+
+    // HEAD returns 200 with Content-Length and empty body.
+    let r_head = client
+        .head(format!("http://127.0.0.1:{port}/v1/all.json"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r_head.status().as_u16(), 200);
+    assert!(r_head.headers().get("content-length").is_some());
+    assert!(r_head.bytes().await.unwrap().is_empty());
+
+    // Request line split across two TCP packets still succeeds.
+    {
+        let mut sock = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        sock.write_all(b"GET ").await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        sock.write_all(b"/healthz HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .await
+            .unwrap();
+        let mut resp = Vec::new();
+        sock.read_to_end(&mut resp).await.unwrap();
+        let resp_str = String::from_utf8_lossy(&resp);
+        assert!(resp_str.starts_with("HTTP/1.1 200 OK"), "{resp_str}");
+        assert!(resp_str.contains(r#"{"ok":true}"#), "{resp_str}");
+    }
+
+    // Symlink pointing outside public_dir is blocked with 403.
+    let outside_dir = tempfile::tempdir().unwrap();
+    let outside_file = outside_dir.path().join("secret.txt");
+    fs::write(&outside_file, "top-secret").unwrap();
+    let link_path = dir.path().join("leak.txt");
+    #[cfg(unix)]
+    let link_created = std::os::unix::fs::symlink(&outside_file, &link_path).is_ok();
+    #[cfg(windows)]
+    let link_created = std::os::windows::fs::symlink_file(&outside_file, &link_path).is_ok();
+    if link_created {
+        let r_link = client
+            .get(format!("http://127.0.0.1:{port}/leak.txt"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r_link.status().as_u16(), 403);
+    }
+
     srv.abort();
 }

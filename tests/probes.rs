@@ -984,3 +984,137 @@ async fn caps_bytes_avoids_bearer_poisoning_blocks_redirects_preserves_401_429_a
     assert_eq!(res.snapshots.len(), 1);
     assert!(nan_calls.load(Ordering::Relaxed) > 0);
 }
+
+#[tokio::test]
+async fn reasoning_effort_429_and_404_trigger_short_circuit_escalation_and_health_tracking() {
+    use free_llm_radar::health::record_probe_sample;
+
+    let make_effort_model = |id: &str| {
+        let mut m = make_model(id);
+        m.advertised.tools = false;
+        m.advertised.reasoning_effort = Some(true);
+        m
+    };
+
+    // 1. Model-level 429 during reasoning_effort escalates across 2 models & counts in health.
+    let ids = ["a/one:free", "b/two:free", "c/three:free"];
+    let mut active = IndexMap::new();
+    let mut cat = HashMap::new();
+    for &id in &ids {
+        active.insert(id.to_string(), make_effort_model(id));
+        cat.insert(id.to_string(), make_catalog_entry(id));
+    }
+    let state = ProviderState {
+        provider: "kilo".to_string(),
+        source: "test".to_string(),
+        last_run_at: "2026-12-19T00:00:00.000Z".to_string(),
+        last_catalog_count: ids.len() as u64,
+        peak_catalog_count: None,
+        peak_free_count: None,
+        active_models: active,
+        revoked: IndexMap::new(),
+        profiles: None,
+        events: vec![],
+    };
+    let client_429 = mock_client("k", |req| {
+        let body: Value = serde_json::from_str(&req.body).unwrap();
+        if body.get("reasoning_effort").is_some() {
+            mock_text("model temporarily throttled", 429, &[])
+        } else {
+            mock_json(
+                json!({ "choices": [{ "message": { "content": "OK" } }] }),
+                200,
+            )
+        }
+    });
+    let res = run_live_probes(RunProbesOptions {
+        client: &client_429,
+        state: &state,
+        catalog_by_id: &cat,
+        now_iso: "2026-12-19T01:00:00.000Z",
+        concurrency: Some(1.0),
+        skip_fresh_hours: 0.0,
+        only_model_ids: &[],
+        max_requests: None,
+        max_duration_ms: None,
+    })
+    .await
+    .unwrap();
+    assert!(res.aborted);
+    let snap = &res.snapshots["a/one:free"];
+    assert!(snap.reasoning_disableable.base.ok);
+    assert_eq!(snap.reasoning_disableable.effort_rate_limited, Some(true));
+    assert_eq!(snap.json_extraction.skipped, Some(true));
+    assert_eq!(snap.finance_math.skipped, Some(true));
+    assert_eq!(res.skipped.len(), 1);
+    assert_eq!(res.skipped[0].id, "c/three:free");
+    let health = record_probe_sample(false, None, snap, Some("2026-12-19T01:00:00.000Z"));
+    assert_eq!(health.rate_limit_hits_7d, Some(1));
+
+    // 2. 404 during reasoning_effort short-circuits json/math/vision without hitting them.
+    let mut single_active = IndexMap::new();
+    let mut m404 = make_effort_model("a/gone:free");
+    m404.advertised.vision = true;
+    single_active.insert("a/gone:free".to_string(), m404);
+    let single_state = ProviderState {
+        provider: "kilo".to_string(),
+        source: "test".to_string(),
+        last_run_at: "2026-12-19T00:00:00.000Z".to_string(),
+        last_catalog_count: 1,
+        peak_catalog_count: None,
+        peak_free_count: None,
+        active_models: single_active,
+        revoked: IndexMap::new(),
+        profiles: None,
+        events: vec![],
+    };
+    let single_cat =
+        HashMap::from([("a/gone:free".to_string(), make_catalog_entry("a/gone:free"))]);
+    let client_404 = mock_client("k", |req| {
+        let body: Value = serde_json::from_str(&req.body).unwrap();
+        if body.get("reasoning_effort").is_some() {
+            mock_text("not found", 404, &[])
+        } else {
+            mock_json(
+                json!({ "choices": [{ "message": { "content": "OK" } }] }),
+                200,
+            )
+        }
+    });
+    let res404 = run_live_probes(RunProbesOptions {
+        client: &client_404,
+        state: &single_state,
+        catalog_by_id: &single_cat,
+        now_iso: "2026-12-19T01:00:00.000Z",
+        concurrency: Some(1.0),
+        skip_fresh_hours: 0.0,
+        only_model_ids: &[],
+        max_requests: None,
+        max_duration_ms: None,
+    })
+    .await
+    .unwrap();
+    let snap404 = &res404.snapshots["a/gone:free"];
+    assert_eq!(snap404.reasoning_disableable.effort_not_found, Some(true));
+    assert_eq!(snap404.json_extraction.skipped, Some(true));
+    assert_eq!(snap404.finance_math.skipped, Some(true));
+    assert_eq!(snap404.vision.as_ref().unwrap().skipped, Some(true));
+}
+
+#[tokio::test]
+async fn probe_client_omits_auth_header_when_api_key_is_empty() {
+    let seen = Arc::new(Mutex::new(Vec::<(Option<String>, Option<String>)>::new()));
+    let sc = Arc::clone(&seen);
+    let client = mock_client("", move |req| {
+        sc.lock().unwrap().push((
+            req.headers.get("x-api-key").cloned(),
+            req.headers.get("Authorization").cloned(),
+        ));
+        mock_json(
+            json!({ "choices": [{ "message": { "content": "OK" } }] }),
+            200,
+        )
+    });
+    assert!(client.chat(&simple_req("m", "hi")).await.ok);
+    assert_eq!(*seen.lock().unwrap(), vec![(None, None)]);
+}

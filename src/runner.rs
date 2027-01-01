@@ -23,8 +23,8 @@ use crate::render::site::emit_status_page;
 use crate::serve::serve_dashboard;
 use crate::state::{
     acquire_state_lock, commit_public_directory, load_overrides, load_state,
-    load_tracked_consumers, save_history_snapshot, save_state, validate_state_struct,
-    write_bytes_atomic, write_text_atomic, PublicCommitHandle,
+    load_tracked_consumers, prune_history, save_state, validate_state_struct, write_bytes_atomic,
+    write_history_snapshot, write_text_atomic, PublicCommitHandle,
 };
 use crate::types::{
     locale_cmp, now_iso_utc, ChangeEvent, ConsumerDriftReport, NormalizedCatalogEntry,
@@ -185,6 +185,7 @@ fn commit_all_artifacts(
     config: &RadarConfig,
     state: &mut RadarState,
     save_state_file: bool,
+    recompute_profiles: bool,
     provider_states: &[ProviderState],
     pending_history: &[PendingHistory],
     now_iso: &str,
@@ -215,27 +216,33 @@ fn commit_all_artifacts(
     let mut readme_backup: Option<String> = None;
     let mut state_written = false;
     let mut readme_written = false;
+    let mut history_backups: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
     let state_path = config.data_dir.join("state.json");
 
     let run_result: Result<()> = (|| {
-        let output_states: Vec<ProviderState> = provider_states
-            .iter()
-            .map(|ps| {
-                let mut cloned = ps.clone();
-                cloned.profiles = Some(compute_profiles(
-                    &cloned.active_models,
-                    &cloned.revoked,
-                    cloned.profiles.as_ref(),
-                    &ComputeProfilesOptions {
-                        allow_stealth_in_coding: config.allow_stealth_in_coding,
-                        allow_train_on_prompts_in_coding: config.allow_train_on_prompts_in_coding,
-                        now_iso: Some(now_iso.to_string()),
-                        max_probe_age_hours: None,
-                    },
-                ));
-                cloned
-            })
-            .collect();
+        let output_states: Vec<ProviderState> = if recompute_profiles {
+            provider_states
+                .iter()
+                .map(|ps| {
+                    let mut cloned = ps.clone();
+                    cloned.profiles = Some(compute_profiles(
+                        &cloned.active_models,
+                        &cloned.revoked,
+                        cloned.profiles.as_ref(),
+                        &ComputeProfilesOptions {
+                            allow_stealth_in_coding: config.allow_stealth_in_coding,
+                            allow_train_on_prompts_in_coding: config
+                                .allow_train_on_prompts_in_coding,
+                            now_iso: Some(now_iso.to_string()),
+                            max_probe_age_hours: None,
+                        },
+                    ));
+                    cloned
+                })
+                .collect()
+        } else {
+            provider_states.to_vec()
+        };
 
         for ps in &output_states {
             let res = emit_provider_json(&stage_dir, ps, ps.provider == "kilo", &build_options)?;
@@ -276,7 +283,19 @@ fn commit_all_artifacts(
         }
         readme_backup = Some(existing_readme);
 
-        // Commit phase: state -> in-place atomic public/ -> README -> history.
+        let history_dir = config.data_dir.join("history");
+        for item in pending_history {
+            let date: String = item.state.last_run_at.chars().take(10).collect();
+            let snapshot_path = history_dir.join(format!("{}-{date}.json", item.state.provider));
+            let prev_bytes = if snapshot_path.exists() {
+                Some(fs::read(&snapshot_path)?)
+            } else {
+                None
+            };
+            history_backups.push((snapshot_path, prev_bytes));
+        }
+
+        // Commit phase: state -> in-place atomic public/ -> README -> history (prune last).
         if save_state_file {
             save_state(&config.data_dir, state)?;
             state_written = true;
@@ -290,18 +309,22 @@ fn commit_all_artifacts(
         readme_written = true;
 
         let mut history_paths = Vec::new();
+        let mut prune_dates = Vec::new();
         for item in pending_history {
-            match save_history_snapshot(
-                &config.data_dir,
-                &item.state,
-                &item.new_events,
-                config.history_retention_days,
-            ) {
-                Ok(hp) => history_paths.push(hp),
+            match write_history_snapshot(&config.data_dir, &item.state, &item.new_events) {
+                Ok((hp, date)) => {
+                    history_paths.push(hp);
+                    prune_dates.push(date);
+                }
                 Err(err) => {
                     public_handle = Some(handle);
                     return Err(err);
                 }
+            }
+        }
+        for date in prune_dates {
+            if let Err(err) = prune_history(&history_dir, &date, config.history_retention_days) {
+                eprintln!("Warning: failed to prune old history snapshots: {err}");
             }
         }
 
@@ -323,6 +346,16 @@ fn commit_all_artifacts(
     })();
 
     if let Err(err) = run_result {
+        for (hp, prev_bytes) in history_backups.iter().rev() {
+            match prev_bytes {
+                Some(bytes) => {
+                    let _ = write_bytes_atomic(hp, bytes);
+                }
+                None => {
+                    let _ = fs::remove_file(hp);
+                }
+            }
+        }
         if readme_written {
             if let Some(ref backup) = readme_backup {
                 let _ = write_text_atomic(&config.readme_path, backup);
@@ -598,6 +631,7 @@ pub async fn execute_command(command: RadarCommand, config: &RadarConfig) -> Res
             config,
             &mut state,
             true,
+            true,
             &persisted,
             &pending_history,
             &run_now_iso,
@@ -686,6 +720,7 @@ pub async fn execute_command(command: RadarCommand, config: &RadarConfig) -> Res
             config,
             &mut state,
             true,
+            true,
             &persisted,
             &pending_history,
             &run_now_iso,
@@ -772,6 +807,7 @@ pub async fn execute_command(command: RadarCommand, config: &RadarConfig) -> Res
         config,
         &mut state,
         total_reclassified > 0 || state_needs_save,
+        false,
         &rebuilt_states,
         &[],
         &run_now_iso,

@@ -334,4 +334,30 @@ async fn blocks_redirects_caps_bytes_parses_modality_and_merges_duplicates() {
         merged.entries[0].advertised.may_train_on_your_prompts,
         Some(true)
     );
+
+    let tool_mismatch = normalize_kilo_catalog(
+        &json!({
+            "data": [
+                {
+                    "id": "dup/tools:free",
+                    "isFree": true,
+                    "pricing": { "prompt": "0", "completion": "0" },
+                    "supported_parameters": ["tools", "tool_choice", "functions", "max_tokens"]
+                },
+                {
+                    "id": "dup/tools:free",
+                    "isFree": true,
+                    "pricing": { "prompt": "0", "completion": "0" },
+                    "supported_parameters": ["max_tokens"]
+                }
+            ]
+        }),
+        "https://kilo.test/models",
+    )
+    .unwrap();
+    assert!(!tool_mismatch.entries[0].advertised.tools);
+    assert_eq!(
+        tool_mismatch.entries[0].advertised.supported_parameters,
+        vec!["max_tokens"]
+    );
 }

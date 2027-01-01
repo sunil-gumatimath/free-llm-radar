@@ -119,7 +119,7 @@ docker run --rm free-llm-radar --help
 
 `compose.yaml` provides two services sharing the same image and persistent host storage:
 - `dashboard` — runs `free-llm-radar serve` on port `8080` (`http://localhost:8080`), serving `./public` read-only with a `/healthz` healthcheck.
-- `radar` — one-shot CLI runner (under `profiles: ["cli"]`) mounting `./data`, `./public`, and `./README.md` with env vars loaded from `.env` or your shell.
+- `radar` — one-shot CLI runner (under `profiles: ["cli"]`) mounting `./data`, `./public`, and `./README.md` with env vars loaded from `.env` or your shell. Defaults to `10001:10001` (`radar`); on Linux hosts, override `RADAR_UID`/`RADAR_GID` (for example `$(id -u)`/`$(id -g)`) if needed to match the checkout owner.
 
 ```bash
 # Build image and start the persistent dashboard on port 8080
@@ -276,7 +276,7 @@ free-llm-radar/
 <!-- RADAR:TABLE:START -->
 ### Active Free Models (Kilo)
 
-Last discovered: **2027-01-01T06:01:20.480Z** | Catalog total: **482** | Free active: **14** | Revoked tombstones: **7**
+Last discovered: **2027-01-01T15:56:18.789Z** | Catalog total: **484** | Free active: **15** | Revoked tombstones: **6**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
@@ -284,13 +284,14 @@ Last discovered: **2027-01-01T06:01:20.480Z** | Catalog total: **482** | Free ac
 | `kilo-auto/free` | router | logged-upstream | 256K | 33K | — | — | — | — | — | — | — | may train on prompts; Auto-rotates free models; upstream warns prompts may be logged and used for training. |
 | `liquid/lfm-3-1.7b:free` | chat | logged-upstream | 262K | 8K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | chat | logged-upstream | 256K | 66K | — | — | — | — | — | — | — | may train on prompts |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | chat | logged-upstream | 1M | 66K | — | — | — | — | — | — | — | may train on prompts |
 | `nvidia/nemotron-3.5-lightning:free` | chat | logged-upstream | 1M | 65K | — | — | — | — | — | — | — | may train on prompts; Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `openrouter/free` | router | logged-upstream | 200K | — | — | — | — | — | — | — | — | may train on prompts; Routes to an unpredictable free OpenRouter model per request. |
-| `particle-ai/particle-1:free` | chat | logged-upstream | 1.0M | 944K | — | — | — | — | — | — | — | may train on prompts |
-| `prime-intellect/intellect-4:free` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
+| `particle-ai/particle-1:free` | chat | logged-upstream | 1M | 944K | — | — | — | — | — | — | — | may train on prompts |
+| `prime-intellect/intellect-4:free` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `recursive/flint-v1.1:free` | chat | logged-upstream | 262K | 236K | — | — | — | — | — | — | — | may train on prompts; Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
-| `reflection/beam-contributor` | chat | logged-upstream | 1.0M | 131K | — | — | — | — | — | — | — | may train on prompts |
+| `reflection/beam-contributor` | chat | logged-upstream | 1M | 131K | — | — | — | — | — | — | — | may train on prompts |
 | `scaledown/toolcall:free` | chat | logged-upstream | 1M | 900K | — | — | — | — | — | — | — | tool-only; may train on prompts; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
 | `stealth/glyph-cluster` | chat | stealth | 256K | 256K | — | — | — | — | — | — | — | may train on prompts; Anonymous early-access reasoning model; prompts and outputs are retained by the provider. |
 | `upstage/solar-mini-4-5-free` | chat | logged-upstream | 524K | 131K | — | — | — | — | — | — | — | may train on prompts |
@@ -299,7 +300,6 @@ Last discovered: **2027-01-01T06:01:20.480Z** | Catalog total: **482** | Free ac
 
 | Model ID | Reason | Detected | Free Suffix Trap | Note |
 | --- | --- | --- | :---: | --- |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | removed_from_catalog | 2026-12-28 | yes | Removed from free catalog; paid counterpart nvidia/nemotron-3-ultra-550b-a55b is present. |
 | `scaledown/toolcall-fast:free` | removed_from_catalog | 2026-12-22 | yes | Removed from free catalog; paid counterpart scaledown/toolcall-fast is present. |
 | `baidu/ernie-5.5-flash-preview:free` | flipped_paid | 2026-12-15 | yes | Left the free tier (paid counterpart: baidu/ernie-5.5-flash-preview). |
 | `inclusionai/ling-3.0-flash-fin:free` | removed_from_catalog | 2026-12-15 | yes | Retired from the free catalog. |
@@ -309,12 +309,12 @@ Last discovered: **2027-01-01T06:01:20.480Z** | Catalog total: **482** | Free ac
 
 ### Active Free Models (OpenRouter)
 
-Last discovered: **2027-01-01T06:01:20.548Z** | Catalog total: **489** | Free active: **15** | Revoked tombstones: **1**
+Last discovered: **2027-01-01T15:56:19.190Z** | Catalog total: **490** | Free active: **15** | Revoked tombstones: **1**
 
 | Model ID | Kind | Privacy | Context | Max Out | Chat | Tools | No-Reason | JSON | Math | 7d OK | p50 | Notes |
 | --- | --- | --- | ---: | ---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | --- |
 | `~recursive/flint-latest:free` | router | router | 262K | 236K | — | — | — | — | — | — | — | — |
-| `~z-ai/glm-latest:free` | router | router | 1.0M | 944K | — | — | — | — | — | — | — | — |
+| `~z-ai/glm-latest:free` | router | router | 1M | 944K | — | — | — | — | — | — | — | — |
 | `google/gemma-4-26b-a4b-it:free` | chat | standard | 262K | 33K | — | — | — | — | — | — | — | — |
 | `google/gemma-4-31b-it:free` | chat | standard | 262K | 33K | — | — | — | — | — | — | — | — |
 | `liquid/lfm-3-1.7b:free` | chat | standard | 262K | 8K | — | — | — | — | — | — | — | — |
@@ -323,11 +323,11 @@ Last discovered: **2027-01-01T06:01:20.548Z** | Catalog total: **489** | Free ac
 | `nvidia/nemotron-3.5-lightning:free` | chat | standard | 1M | 66K | — | — | — | — | — | — | — | Observed inaccurate finance arithmetic in benchmarks despite valid chat responses. |
 | `nvidia/nemotron-3.5-super-vl:free` | chat | standard | 1M | 131K | — | — | — | — | — | — | — | — |
 | `openrouter/free` | router | router | 200K | — | — | — | — | — | — | — | — | Routes to an unpredictable free OpenRouter model per request. |
-| `particle-ai/particle-1:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | — |
-| `prime-intellect/intellect-4:free` | chat | standard | 1.0M | 131K | — | — | — | — | — | — | — | — |
+| `particle-ai/particle-1:free` | chat | standard | 1M | 944K | — | — | — | — | — | — | — | — |
+| `prime-intellect/intellect-4:free` | chat | standard | 1M | 131K | — | — | — | — | — | — | — | — |
 | `recursive/flint-v1.1:free` | chat | standard | 262K | 236K | — | — | — | — | — | — | — | Known in benchmarks to spend budget on reasoning when reasoning cannot be disabled. |
 | `scaledown/toolcall:free` | chat | standard | 1M | 900K | — | — | — | — | — | — | — | tool-only; Constrained Decoding Model (CDM) — returns tool calls only, never answer text. |
-| `z-ai/glm-5.3:free` | chat | standard | 1.0M | 944K | — | — | — | — | — | — | — | Known to require reasoning enabled (400s on reasoning: { enabled: false }). |
+| `z-ai/glm-5.3:free` | chat | standard | 1M | 944K | — | — | — | — | — | — | — | Known to require reasoning enabled (400s on reasoning: { enabled: false }). |
 
 #### Revoked Tombstones (OpenRouter)
 

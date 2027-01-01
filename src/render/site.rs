@@ -41,6 +41,19 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>free-llm-radar — Free LLM Status</title>
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<script>
+		(() => {{
+			let t = null;
+			try {{
+				const saved = localStorage.getItem("radar-theme");
+				if (saved === "light" || saved === "dark") t = saved;
+			}} catch (_) {{}}
+			if (!t) {{
+				t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+			}}
+			document.documentElement.dataset.theme = t;
+		}})();
+	</script>
 	<style>
 		@font-face {{
 			font-family: "Paper Mono";
@@ -49,18 +62,57 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 			font-style: normal;
 			font-display: swap;
 		}}
-		:root {{
+		:root,
+		:root[data-theme="dark"] {{
 			color-scheme: dark;
 			--bg: #0b0f17;
 			--panel: #111827;
+			--surface: #0f172a;
 			--border: #1f2937;
+			--input-border: #334155;
 			--text: #e5e7eb;
 			--muted: #9ca3af;
 			--accent: #10b981;
 			--warn: #f59e0b;
 			--danger: #ef4444;
 			--info: #38bdf8;
+			--ok-bg: rgba(16,185,129,.16);
+			--ok-fg: #6ee7b7;
+			--warn-bg: rgba(245,158,11,.18);
+			--warn-fg: #fcd34d;
+			--warn-border: rgba(245,158,11,.45);
+			--danger-bg: rgba(239,68,68,.18);
+			--danger-fg: #fca5a5;
+			--info-bg: rgba(56,189,248,.16);
+			--info-fg: #7dd3fc;
+			--muted-bg: #1f2937;
+			--muted-fg: #9ca3af;
 			--font-mono: "Paper Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+		}}
+		:root[data-theme="light"] {{
+			color-scheme: light;
+			--bg: #f8fafc;
+			--panel: #ffffff;
+			--surface: #f1f5f9;
+			--border: #e2e8f0;
+			--input-border: #cbd5e1;
+			--text: #0f172a;
+			--muted: #475569;
+			--accent: #059669;
+			--warn: #b45309;
+			--danger: #dc2626;
+			--info: #0284c7;
+			--ok-bg: rgba(16,185,129,.14);
+			--ok-fg: #047857;
+			--warn-bg: rgba(245,158,11,.16);
+			--warn-fg: #92400e;
+			--warn-border: rgba(217,119,6,.4);
+			--danger-bg: rgba(239,68,68,.14);
+			--danger-fg: #b91c1c;
+			--info-bg: rgba(2,132,199,.12);
+			--info-fg: #0369a1;
+			--muted-bg: #e2e8f0;
+			--muted-fg: #475569;
 		}}
 		* {{ box-sizing: border-box; }}
 		body {{
@@ -76,20 +128,30 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 		.brand {{ display: inline-flex; align-items: center; gap: 10px; }}
 		.brand-logo {{ width: 28px; height: 28px; display: block; flex-shrink: 0; }}
 		h1 {{ font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }}
-		.meta {{ color: var(--muted); font-size: 0.85rem; }}
-		.meta a {{ color: var(--info); text-decoration: none; margin-left: 12px; }}
+		.meta {{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: 0.85rem; }}
+		.meta a {{ color: var(--info); text-decoration: none; }}
 		.meta a:hover {{ text-decoration: underline; }}
+		.theme-toggle {{
+			background: var(--panel); color: var(--text); border: 1px solid var(--input-border);
+			border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; cursor: pointer;
+		}}
+		.theme-toggle:hover {{ border-color: var(--info); color: var(--info); }}
 		.kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }}
 		.kpi {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }}
 		.kpi .label {{ color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }}
 		.kpi .value {{ font-size: 1.55rem; font-weight: 700; margin-top: 4px; }}
+		.kpi .sub {{ color: var(--muted); font-size: 0.76rem; margin-top: 2px; }}
+		.stale-banner {{
+			background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-fg);
+			border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.85rem;
+		}}
 		.filters {{
 			display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
 			background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
 			padding: 12px 14px; margin-bottom: 16px;
 		}}
 		.filters input[type="search"], .filters input[type="number"], .filters select {{
-			background: #0f172a; color: var(--text); border: 1px solid #334155;
+			background: var(--surface); color: var(--text); border: 1px solid var(--input-border);
 			border-radius: 6px; padding: 6px 10px; font-size: 0.86rem;
 		}}
 		.filters input[type="search"] {{ min-width: 220px; flex: 1; }}
@@ -98,15 +160,15 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 		.table-wrap {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; margin-bottom: 24px; }}
 		table {{ width: 100%; border-collapse: collapse; font-size: 0.84rem; }}
 		th, td {{ text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }}
-		th {{ color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; background: #0f172a; }}
+		th {{ color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface); }}
 		tr:last-child td {{ border-bottom: none; }}
 		code {{ font-family: var(--font-mono); font-size: 0.81rem; }}
 		.badge {{ display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }}
-		.b-ok {{ background: rgba(16,185,129,.16); color: #6ee7b7; }}
-		.b-warn {{ background: rgba(245,158,11,.18); color: #fcd34d; }}
-		.b-danger {{ background: rgba(239,68,68,.18); color: #fca5a5; }}
-		.b-info {{ background: rgba(56,189,248,.16); color: #7dd3fc; }}
-		.b-muted {{ background: #1f2937; color: #9ca3af; }}
+		.b-ok {{ background: var(--ok-bg); color: var(--ok-fg); }}
+		.b-warn {{ background: var(--warn-bg); color: var(--warn-fg); }}
+		.b-danger {{ background: var(--danger-bg); color: var(--danger-fg); }}
+		.b-info {{ background: var(--info-bg); color: var(--info-fg); }}
+		.b-muted {{ background: var(--muted-bg); color: var(--muted-fg); }}
 		h2 {{ font-size: 1.05rem; margin: 0 0 10px; }}
 		.grid-2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }}
 		.panel {{ background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }}
@@ -120,27 +182,30 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 	<div class="wrap">
 		<header>
 			<div class="brand">
-				<img class="brand-logo" src="logo.svg" alt="" width="28" height="28">
+				<img id="brand-logo" class="brand-logo" src="logo.svg" alt="" width="28" height="28">
 				<h1>free-llm-radar</h1>
 			</div>
 			<div class="meta">
-				Updated <span id="updated-at"></span>
+				<span>Updated <span id="updated-at"></span></span>
 				<a href="v1/all.json">all.json</a>
 				{provider_links_html}
 				<a href="feed.xml">RSS</a>
 				<a href="badge.svg">Badge</a>
+				<button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle color theme" aria-pressed="false">Light</button>
 			</div>
 		</header>
 
+		<div id="stale-banner" class="stale-banner" role="alert" hidden></div>
+
 		<section class="kpis">
-			<div class="kpi"><div class="label">Active Free</div><div class="value" id="kpi-active">0</div></div>
+			<div class="kpi"><div class="label">Active Free</div><div class="value" id="kpi-active">0</div><div class="sub" id="kpi-unique"></div></div>
 			<div class="kpi"><div class="label">Providers</div><div class="value" id="kpi-providers">0</div></div>
 			<div class="kpi"><div class="label">Probe-Verified</div><div class="value" id="kpi-probed">0</div></div>
 			<div class="kpi"><div class="label">Revoked Tombstones</div><div class="value" id="kpi-revoked">0</div></div>
 		</section>
 
 		<section class="filters">
-			<input id="f-search" type="search" placeholder="Search model ID, provider, notes…">
+			<input id="f-search" type="search" placeholder="Search model ID, name, provider, tags, notes…">
 			<select id="f-provider" aria-label="Provider">
 				<option value="all">All providers</option>
 				{provider_options_html}
@@ -209,11 +274,26 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 		const DATA = JSON.parse(document.getElementById("radar-data").textContent);
 		document.getElementById("updated-at").textContent = DATA.generatedAt;
 		document.getElementById("kpi-active").textContent = DATA.summary.activeFreeCount;
+		if (DATA.summary.uniqueFreeCount != null && DATA.summary.uniqueFreeCount !== DATA.summary.activeFreeCount) {{
+			document.getElementById("kpi-unique").textContent = DATA.summary.uniqueFreeCount + " unique IDs";
+		}}
+		if (Array.isArray(DATA.staleProviders) && DATA.staleProviders.length > 0) {{
+			const banner = document.getElementById("stale-banner");
+			banner.textContent = "Stale provider snapshot(s): " + DATA.staleProviders.join(", ") + " (oldest: " + (DATA.oldestProviderAt || DATA.generatedAt) + ")";
+			banner.hidden = false;
+		}}
 		document.getElementById("kpi-providers").textContent = DATA.summary.providerCount;
 		document.getElementById("kpi-probed").textContent = DATA.summary.probeVerifiedCount;
 		document.getElementById("kpi-revoked").textContent = DATA.summary.revokedCount;
 
-		const fmtTok = (n) => n == null ? "—" : n >= 1e6 ? (Number.isInteger(n/1e6) ? (n/1e6) + "M" : (n/1e6).toFixed(1) + "M") : n >= 1e3 ? Math.round(n/1e3) + "K" : String(n);
+		const fmtTok = (n) => {{
+			if (n == null) return "—";
+			if (n >= 1e6) {{
+				const r = Math.round(n / 1e5) / 10;
+				return Number.isInteger(r) ? r + "M" : r.toFixed(1) + "M";
+			}}
+			return n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
+		}};
 		const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 		const privacyClass = (p) => p === "standard" ? "b-ok" : p === "router" ? "b-info" : p === "stealth" ? "b-warn" : "b-danger";
 		const eventClass = (k) => k === "added" || k === "reinstated" ? "b-ok" : k === "flipped_paid" || k === "removed" ? "b-danger" : "b-warn";
@@ -224,7 +304,7 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 				if (!o || o.skipped) return "";
 				return '<span class="badge ' + (o.ok ? "b-ok" : "b-danger") + '">' + label + "</span> ";
 			}};
-			return p("chat", probes.chatText) + p("tool", probes.toolCall) + p("noR", probes.reasoningDisableable) + p("json", probes.jsonExtraction) + p("math", probes.financeMath);
+			return p("chat", probes.chatText) + p("tool", probes.toolCall) + p("noR", probes.reasoningDisableable) + p("json", probes.jsonExtraction) + p("math", probes.financeMath) + p("vis", probes.vision);
 		}}
 
 		function renderModels() {{
@@ -250,7 +330,7 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 				if (maxLat !== null && (m.health.latencyP50Ms == null || m.health.latencyP50Ms > maxLat)) return false;
 				if (minUp !== null && (m.health.successRate7d == null || m.health.successRate7d < minUp)) return false;
 				if (q) {{
-					const hay = [m.provider, m.id, m.notes || "", m.kind, m.privacyTier].join(" ").toLowerCase();
+					const hay = [m.provider, m.id, m.name || "", (m.tags || []).join(" "), m.notes || "", m.kind, m.privacyTier].join(" ").toLowerCase();
 					if (!hay.includes(q)) return false;
 				}}
 				return true;
@@ -307,6 +387,40 @@ pub fn render_status_page(data: &AllProvidersOutput) -> Result<String> {
 				+ '<td>' + (r.looksFreeBySuffix ? '<span class="badge b-danger">yes</span>' : "no") + "</td>"
 				+ "<td>" + esc(String(r.detectedAt).slice(0, 10)) + "</td></tr>"
 			).join("");
+		}}
+
+		function applyTheme(theme) {{
+			const next = theme === "light" ? "light" : "dark";
+			document.documentElement.dataset.theme = next;
+			const logo = document.getElementById("brand-logo");
+			if (logo) logo.setAttribute("src", next === "light" ? "logo-light.svg" : "logo.svg");
+			const btn = document.getElementById("theme-toggle");
+			if (btn) {{
+				btn.textContent = next === "light" ? "Dark" : "Light";
+				btn.setAttribute("aria-pressed", String(next === "light"));
+				btn.setAttribute("aria-label", next === "light" ? "Switch to dark theme" : "Switch to light theme");
+			}}
+		}}
+
+		function savedTheme() {{
+			try {{
+				const v = localStorage.getItem("radar-theme");
+				return v === "light" || v === "dark" ? v : null;
+			}} catch (_) {{
+				return null;
+			}}
+		}}
+
+		applyTheme(document.documentElement.dataset.theme || "dark");
+		document.getElementById("theme-toggle").addEventListener("click", () => {{
+			const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+			try {{ localStorage.setItem("radar-theme", next); }} catch (_) {{}}
+			applyTheme(next);
+		}});
+		if (window.matchMedia) {{
+			const mq = window.matchMedia("(prefers-color-scheme: light)");
+			const onSchemeChange = (e) => {{ if (!savedTheme()) applyTheme(e.matches ? "light" : "dark"); }};
+			if (mq.addEventListener) mq.addEventListener("change", onSchemeChange);
 		}}
 
 		for (const id of ["f-search","f-provider","f-profile","f-privacy","f-max-lat","f-min-up","f-tools","f-vision","f-no-tool-only"]) {{
